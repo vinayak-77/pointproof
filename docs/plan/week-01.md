@@ -4,8 +4,8 @@
 
 ## Tasks
 
-1. **Local infrastructure.** `infra/docker-compose.yml` with Postgres 16 + pgvector, Redis and MinIO. Healthchecks on each. `.env.example` at the root.
-2. **core-api skeleton.** Spring Boot 3 project (Gradle, Java 21) with web, validation, data-jpa, Flyway, actuator. `/actuator/health` returns UP when Postgres is reachable.
+1. **Local infrastructure.** `infra/docker-compose.yml` with Postgres with pgvector (pgvector/pgvector image, latest stable), Redis and MinIO. Healthchecks on each. `.env.example` at the root.
+2. **core-api skeleton.** Spring Boot project on the latest stable release (Gradle, Java 21) with web, validation, data-jpa, Flyway, actuator. `/actuator/health` returns UP when Postgres is reachable.
 3. **ai-service skeleton.** uv project with FastAPI, Pydantic, Ruff, pytest. `GET /health` returns ok. Dockerfile for both services.
 4. **Reward rule schema.** `schema/reward-rules.schema.json`, covering:
     - card identity and rule version
