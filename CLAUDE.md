@@ -1,6 +1,6 @@
 # PointProof: instructions for Claude
 
-PointProof is a credit card rewards assistant for India. Read `README.md` for the full scope. This file is how we build it.
+PointProof is a credit card rewards assistant for India. Read `README.md` for the full scope and `docs/design/solution-design.md` for the technical design. This file is how we build it.
 
 ## The one rule that matters most
 
