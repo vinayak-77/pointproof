@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: core-api
+  # Local defaults match infra/docker-compose.yml. The password has no default: set POSTGRES_PASSWORD in the environment.
+  # Tests ignore these values; Testcontainers' @ServiceConnection supplies the connection.
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:pointproof}
+    username: ${POSTGRES_USER:pointproof}
+    password: ${POSTGRES_PASSWORD}
+  jpa:
+    open-in-view: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
