@@ -332,3 +332,74 @@
 - **Trade-off accepted:** as stated in D16, D18, D19 and D21.
 - **Revisit if:** as stated in those entries.
 - **Assumptions to confirm:** none.
+
+### D25. ai-service uses a flat, unpackaged `app/` layout instead of uv's `src/` package
+
+- **Area:** backend (deviation from what the tool generated)
+- **Decided by:** Claude (for review)
+- **Decision:** In `ai-service/`, code lives in `app/` (`app/__init__.py`, `app/main.py`) and tests in `tests/`. `pyproject.toml` has `[tool.uv] package = false`, no `[build-system]` and no `[project.scripts]`. `[tool.pytest.ini_options] pythonpath = ["."]` and `testpaths = ["tests"]` let tests import `app`.
+- **Why:** The plan's interface is `app.main:app`. uv 0.13.13's `uv init --app` no longer writes a root `main.py`. It generates a packaged `src/ai_service/` with a `uv_build` backend and a console script, which doesn't match the plan, so I removed it. The service is deployed as a container, never installed as a wheel, so it doesn't need to be a package.
+- **Alternatives considered:**
+  1. Keep uv's `src/ai_service/` layout and use `ai_service.main:app`. Not chosen: it changes the plan's interface name, which later tasks and the Dockerfile refer to, and adds a build step nothing needs.
+  2. `app/` at the root but still packaged (`[build-system]` kept). Not chosen: `uv sync` would build and install the project into `.venv` on every change for no benefit, and the generated script entry point would point at code that doesn't exist.
+- **Trade-off accepted:** Imports rely on running from `ai-service/` (or pytest's `pythonpath`), not on an installed package.
+- **Revisit if:** code needs to be shared as a library with another Python project.
+- **Assumptions to confirm:** none.
+
+### D26. Use `httpx2` instead of `httpx` as the test HTTP client
+
+- **Area:** backend (deviation from the plan)
+- **Decided by:** Claude (for review)
+- **Decision:** Dev dependencies are `pytest`, `ruff` and `httpx2` (2.18.1), not `httpx`.
+- **Why:** The installed Starlette 1.10.0 (under FastAPI's `TestClient`) imports `httpx2` first. With `httpx` it emits `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead`. `httpx2` is the Pydantic-maintained successor (github.com/pydantic/httpx2). Since this is a brand-new project, starting on the supported client avoids a known migration.
+- **Alternatives considered:**
+  1. Keep `httpx` as the plan says and ignore the warning. Not chosen: the warning appears in every test run, and the next Starlette major release is likely to drop `httpx` support.
+  2. Keep `httpx` and filter the warning in pytest config. Not chosen: it hides a real deprecation and leaves the same migration for later.
+- **Trade-off accepted:** `httpx2` is newer and less documented than `httpx`. The ai-service's own outbound HTTP code (fetching bank pages, later) should use the same client for consistency, which is a decision for that feature.
+- **Revisit if:** `httpx2` causes problems with any test utility; then go back to `httpx` and filter the warning.
+- **Assumptions to confirm:** the deviation from the plan's `httpx` is acceptable.
+
+### D27. Dependency bounds: `>=` minimums in `pyproject.toml`, exact pins in `uv.lock`; Python 3.12 via `.python-version`
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** Keep uv's defaults: `fastapi>=0.167.0`, `pydantic>=2.14.4`, `uvicorn[standard]>=0.56.0`, and dev `pytest>=9.2.0`, `ruff>=0.17.7`, `httpx2>=2.18.1`. `uv.lock` (committed) pins exact versions. `requires-python = ">=3.12"`, and `.python-version` pins `3.12` for uv.
+- **Why:** The lock file gives reproducible installs in CI and on the deploy VM. Minimums let `uv lock --upgrade` move forward on purpose, without editing every bound.
+- **Alternatives considered:**
+  1. Exact pins (`==`) in `pyproject.toml`. Not chosen: it duplicates the lock file and makes every upgrade a manual edit across all lines.
+  2. Upper bounds (`<1.0`, `<3`). Not chosen: upper bounds in applications cause resolution conflicts. The lock already protects against surprise upgrades.
+- **Trade-off accepted:** A fresh `uv lock --upgrade` can pull a breaking major release, which CI should catch.
+- **Revisit if:** a dependency upgrade breaks CI.
+- **Assumptions to confirm:** none.
+
+### D28. Remove the personal email uv added to `pyproject.toml`; write a minimal README
+
+- **Area:** scope
+- **Decided by:** Claude (for review)
+- **Decision:**
+  - Delete the `authors` entry (name plus personal email) that `uv init` copied from git config.
+  - Replace the placeholder `description` with one line.
+  - Fill the empty `README.md` (required by `readme =`) with the run, test and lint commands.
+- **Why:** A personal email address doesn't need to be in a public repo file. Authorship is already in the git history. The README tells the next person how to run the service.
+- **Alternatives considered:**
+  1. Keep the `authors` line as generated. Not chosen: it publishes a personal email address and adds nothing a non-published package needs.
+  2. Remove `readme =` and delete `README.md`. Not chosen: running instructions should sit next to the code, and CLAUDE.md only covers the test command.
+- **Trade-off accepted:** The README must be kept up to date as commands change.
+- **Revisit if:** never.
+- **Assumptions to confirm:** none.
+
+### D29. Task 3 assumptions accepted
+
+- **Area:** scope
+- **Decided by:** Vinayak, 2026-12-11
+- **Decision:** Accepts the open points reported for Task 3:
+  - `httpx2` instead of `httpx` (D26);
+  - the flat, unpackaged `app/` layout instead of uv's `src/` package (D25);
+  - removing the personal email from `pyproject.toml` (D28).
+- **Why:** Each was reported with its reason in the Task 3 report and found acceptable.
+- **Alternatives considered:**
+  1. Go back to the plan's `httpx`. Not chosen: see D26.
+  2. Keep uv's `src/ai_service/` package. Not chosen: see D25.
+- **Trade-off accepted:** as stated in D25, D26 and D28.
+- **Revisit if:** as stated in those entries.
+- **Assumptions to confirm:** none.
