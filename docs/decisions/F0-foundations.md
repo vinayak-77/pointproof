@@ -403,3 +403,90 @@
 - **Trade-off accepted:** as stated in D25, D26 and D28.
 - **Revisit if:** as stated in those entries.
 - **Assumptions to confirm:** none.
+
+### D30. Action versions: `checkout@v7` and `setup-java@v6` on floating major tags, `setup-uv@v10.4.2` on its exact tag
+
+- **Area:** infra / CI
+- **Decided by:** Claude (for review)
+- **Decision:** Use `actions/checkout@v7` (latest v7.0.1), `actions/setup-java@v6` (latest v6.3.0) and `astral-sh/setup-uv@v10.4.2`, each checked against the GitHub releases API on 2026-12-11.
+- **Why:** The task asked for the current major version of each action. GitHub's own actions keep a floating `vN` tag. `astral-sh/setup-uv` no longer publishes one (`refs/tags/v10` returns 404), so its exact release is the only way to say "v10".
+- **Alternatives considered:**
+  1. Pin every action to a full commit SHA. Not chosen for now: it is the strongest supply-chain protection, but each SHA needs a bot such as Dependabot to stay current, and the repo has no secrets for a compromised action to steal yet. Worth doing at deploy time, when secrets arrive.
+  2. `astral-sh/setup-uv@v6` or another older major that still has a floating tag. Not chosen: it is several majors behind and would miss fixes for the current uv 0.13.
+- **Trade-off accepted:** checkout and setup-java can change underneath us within their major version. setup-uv needs manual bumps.
+- **Revisit if:** the workflow gets access to secrets (deploy, LLM keys); then pin all actions by SHA and add Dependabot for `github-actions`.
+- **Assumptions to confirm:** none.
+
+### D31. Triggers on every push and pull request, with a concurrency group that cancels superseded runs
+
+- **Area:** infra / CI
+- **Decided by:** Vinayak (plan: `push` and `pull_request`), 2026-12-11. Claude (for review) added the concurrency group.
+- **Decision:** `on: push` and `on: pull_request` with no branch filters. `concurrency.group: ci-<workflow>-<event>-<ref>` with `cancel-in-progress: true`.
+- **Why:** Every pushed commit gets checked, and PRs get the `pull_request` checks that branch protection requires. Including the event name in the group stops a push run and a PR run for the same commit from cancelling each other. A new push cancels the previous run for that ref, which saves Actions minutes.
+- **Alternatives considered:**
+  1. `push` only on `main` plus `pull_request`. Not chosen: pushes to a branch without an open PR would get no feedback, and the plan asks for every push.
+  2. No concurrency group. Not chosen: quick fix-up pushes would queue full Testcontainers runs that nobody reads.
+- **Trade-off accepted:** A commit on a branch with an open PR runs twice (push and pull_request). On a public repo, Actions minutes on standard runners are free, so this costs nothing against the $10 budget.
+- **Revisit if:** the repo becomes private and minutes count, or duplicate runs get confusing.
+- **Assumptions to confirm:** none.
+
+### D32. Caching through setup-java (`cache: gradle`) and setup-uv (`enable-cache: true`)
+
+- **Area:** infra / CI
+- **Decided by:** Vinayak (plan: `cache gradle`), 2026-12-11. Claude (for review) chose the uv cache setting.
+- **Decision:** Gradle's caches are keyed by setup-java on the Gradle build files and wrapper. uv's cache is keyed by setup-uv on `uv.lock`. `enable-cache` is set to `true`, not the default `auto`.
+- **Why:** Each action already offers the cache, so no extra step is needed. An explicit `true` makes the behaviour clear in the file and doesn't depend on setup-uv's `auto` rules.
+- **Alternatives considered:**
+  1. `gradle/actions/setup-gradle@v6` instead of setup-java's cache. Not chosen: it caches more cleverly and adds build scans, but it is a third action to track, and the plan specifies setup-java's cache. Worth it if core-api CI gets slow.
+  2. No caching. Not chosen: every run would download Gradle 9.9.3 and all Spring Boot dependencies (about 1–2 minutes each run).
+- **Trade-off accepted:** setup-java's Gradle cache is coarse and can grow stale until a build file changes.
+- **Revisit if:** the core-api job regularly takes longer than about 5 minutes.
+- **Assumptions to confirm:** none.
+
+### D33. Two parallel jobs named `core-api` and `ai-service`, with no path filters
+
+- **Area:** infra / CI
+- **Decided by:** Vinayak (plan: two jobs), 2026-12-11. Claude (for review) chose the job names and no path filters.
+- **Decision:** One job per service, with `defaults.run.working-directory` set to the service folder. Job names are fixed (`core-api`, `ai-service`) so they can be selected as required checks. Both jobs run on every trigger, whatever files changed.
+- **Why:** The jobs run in parallel and fail separately, so a red check says which service broke. With path filters, a skipped workflow never reports a status, so a required check would stay "pending" forever on a PR that only touched docs.
+- **Alternatives considered:**
+  1. One job running both test suites. Not chosen: it runs them one after the other (slower), and one failure hides the other result.
+  2. `paths:` filters per service. Not chosen: they block merges when combined with required checks, as described above. Getting around that needs a separate filter step, which isn't worth it for two fast jobs.
+- **Trade-off accepted:** A docs-only change still runs both test suites (about 2–3 minutes of free runner time).
+- **Revisit if:** web/ is added (a third job) or CI time becomes a problem.
+- **Assumptions to confirm:** none.
+
+### D34. CI hardening beyond the plan: read-only token, job timeouts, `uv sync --locked`
+
+- **Area:** infra / CI (scope addition)
+- **Decided by:** Claude (for review)
+- **Decision:**
+  - `permissions: contents: read` for the whole workflow.
+  - `timeout-minutes` of 20 for core-api and 10 for ai-service.
+  - `uv sync --locked` instead of plain `uv sync`.
+- **Why:**
+  - Neither job needs to write to the repo. A read-only `GITHUB_TOKEN` limits what a compromised dependency or action could do, which matters more since D30 doesn't pin SHAs.
+  - The timeouts are well above the expected run times but stop a hung Testcontainers start from burning the 6-hour default.
+  - `--locked` fails the build if `uv.lock` doesn't match `pyproject.toml`, so CI tests exactly what is committed.
+- **Alternatives considered:**
+  1. Plain `uv sync` as in the task. Not chosen: it silently rewrites an out-of-date lock file inside CI, so the run can pass with versions nobody committed.
+  2. Leave permissions and timeouts at GitHub's defaults. Not chosen: the default token may have write access depending on repo settings, and a 6-hour hang blocks the PR's checks for that long.
+- **Trade-off accepted:** Forgetting to commit `uv.lock` after `uv add` now fails CI with an error that needs reading.
+- **Revisit if:** a job legitimately needs more time or a write permission (for example a future release job).
+- **Assumptions to confirm:** none.
+
+### D35. Task 4 assumptions accepted
+
+- **Area:** scope
+- **Decided by:** Vinayak, 2026-12-11
+- **Decision:** Accepts the open points reported for Task 4:
+  - the CI additions: read-only token, job timeouts, `uv sync --locked` (D34);
+  - setup-uv pinned to `v10.4.2` (D30);
+  - duplicate push and pull_request runs on PR branches (D31).
+- **Why:** Each was reported with its reason in the Task 4 report and found acceptable.
+- **Alternatives considered:**
+  1. Plain `uv sync` and default permissions. Not chosen: see D34.
+  2. Restrict `push` to `main`. Not chosen: see D31.
+- **Trade-off accepted:** as stated in D30, D31 and D34.
+- **Revisit if:** as stated in those entries.
+- **Assumptions to confirm:** none.
