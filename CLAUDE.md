@@ -1,6 +1,6 @@
 # PointProof: instructions for Claude
 
-PointProof is a credit card rewards assistant for India. Read `README.md` for the full scope and `docs/design/solution-design.md` for the technical design. This file is how we build it.
+PointProof is a credit card rewards assistant for India. Read `README.md` for the scope, `docs/design/solution-design.md` for the technical design, and `docs/plan/roadmap.md` for what to build next (one feature at a time). This file is how we build it.
 
 ## The one rule that matters most
 
@@ -9,13 +9,14 @@ PointProof is a credit card rewards assistant for India. Read `README.md` for th
 ## Repository layout (target)
 
 ```
-core-api/     Java 21, Spring Boot, Gradle. Users, wallet, rewards engine, rule store, review queue, schedulers.
+core-api/     Java 21, Spring Boot, Gradle. Modules: engine (pure Java), app (Spring). Users, wallet, rewards engine, rule store, review queue, schedulers.
 ai-service/   Python 3.12, FastAPI, uv. Chat agent, terms extraction, statement parsing, change summaries.
 web/          Next.js + TypeScript (added in week 4).
 schema/       Shared JSON Schema for reward rules. Single source of truth for both services.
 infra/        docker-compose.yml for Postgres (pgvector), Redis, MinIO.
 evals/        Eval datasets and runners (extraction, chat, categorisation, change detection).
-docs/plan/    Week-by-week task lists.
+docs/plan/    Roadmap: features, stories, acceptance criteria.
+docs/superpowers/  Scope specs and detailed per-feature task plans.
 ```
 
 ## Architecture rules

@@ -21,6 +21,8 @@ PointProof is a credit card rewards assistant for India. Every reward figure lin
 3. **Check past spending.** Upload a statement PDF; see what you earned, what the best card would have earned, and the gap.
 4. **Get warned about changes.** When a bank changes a card's terms, get an alert with what changed and what it costs you per year.
 5. **Compare a new card.** "Is card X worth it for me?" Answered from your actual spending, fees and fee waivers.
+6. **Decide before the renewal fee.** Before a card's anniversary, see whether to keep, downgrade or cancel it, priced from your own spending.
+7. **Chase only the milestones that pay.** See how close you are to each milestone and fee waiver, and whether the remaining spend is worth it.
 
 ## Launch scope
 
@@ -32,12 +34,16 @@ Everything below ships in the first public launch. Later releases come from user
 | Card data | Rewards engine: base rate, category multipliers, caps, exclusions (fuel, rent, wallet loads), milestones |
 | Assistant | Chat assistant with tools (my cards, calculate reward, search terms) and cited answers |
 | Assistant | New card advisor using the user's own spending |
-| Assistant | Hindi answers and a Telegram bot |
+| Assistant | Keep, downgrade or cancel verdict before each renewal fee |
 | Statements | Statement upload: PDF parsing, personal data masking, merchant categorisation, missed-rewards report |
-| Alerts | Devaluation radar: scheduled re-fetch, document diff, change summary, per-user rupee impact, email alert |
-| Alerts | Points expiry reminders |
-| Product | Web app: sign-in, wallet, chat, card pages showing each rule and its source |
+| Alerts | Devaluation radar: scheduled re-fetch, document diff, change summary, per-user rupee impact, in-app notification |
+| Alerts | Public card change history: a dated log of each card's term changes |
+| Alerts | Points expiry reminders; milestone and fee waiver tracker |
+| Alerts | Notifications tab in the web app (the only alert channel at launch) |
+| Product | Mobile-first web app: sign-in, wallet, chat, card pages showing each rule and its source |
 | Platform | Eval suite and tracing of every LLM call; prompt caching, merchant category cache, cheaper model for simple steps |
+
+**After launch, guided by feedback:** Hindi answers, email alerts, reward check (credited points against expected), iOS and Android apps.
 
 **Out of scope:** storing card numbers, reading SMS or email, linking bank accounts, applying for cards, affiliate links.
 
@@ -90,7 +96,7 @@ Everything below ships in the first public launch. Later releases come from user
                                 v  |
                          AI service (Python, FastAPI) --> Claude API
                            chat agent with tools        --> bank websites (public terms)
-                           terms extraction             --> email service (change alerts)
+                           terms extraction
                            statement parsing
                            change summaries
 ```
@@ -128,12 +134,13 @@ A hard cap of about $10 a month for LLM usage and hosting: the cheapest capable 
 
 ## Timeline
 
+Built feature by feature, end to end; everything ships together at the public launch. Full plan with stories and acceptance criteria: [`docs/plan/roadmap.md`](docs/plan/roadmap.md).
+
 | Week | Done when |
 | --- | --- |
-| 2 | Both services running locally; rules schema and rewards engine with tests; 5 cards extracted and reviewed |
-| 4 | Chat assistant with citations working end to end; eval suite passing in CI |
-| 6 | Private beta with sign-in and 15 cards; 10 to 20 invited testers |
-| 8 | Statement upload and missed-rewards report |
-| 10 | Devaluation radar and points expiry reminders; 25 cards |
-| 12 | New card advisor, Hindi answers, Telegram bot; all 30 cards |
-| 13 | Fixes from beta feedback, privacy review, public launch |
+| 1 to 2 | Foundations; rewards engine proven by tests |
+| 3 to 5 | Knowledge pipeline with review (5 cards by week 3); sign-in and wallet; cited card pages; best card for a purchase |
+| 6 | Private beta with 15 cards; 10 to 20 invited testers |
+| 7 to 9 | Chat assistant; statement upload and missed rewards; notifications tab |
+| 10 to 12 | Devaluation radar and change history (25 cards); expiry reminders; milestone tracker; new card advisor and renewal verdict (30 cards) |
+| 13 | Beta fixes, privacy review, public launch (mid-March 2027) |
