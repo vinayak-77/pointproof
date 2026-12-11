@@ -75,7 +75,7 @@ flowchart LR
 
 **Flow (developer):** clone → copy `.env.example` to `.env` → `docker compose -f infra/docker-compose.yml up -d` → run core-api and ai-service → both health endpoints answer → push → CI green.
 
-**F0-S1 Local infrastructure.** As a developer I want Postgres with pgvector, Redis and MinIO started by one command so that every service has its dependencies locally.
+**F0-S1 Local infrastructure.** As a developer I want Postgres with pgvector, Redis and RustFS started by one command so that every service has its dependencies locally.
 - Given a fresh clone with `.env` copied from `.env.example`, when I run `docker compose -f infra/docker-compose.yml up -d`, then all three containers report `healthy` within 60 seconds.
 - Given Postgres is running, when I run `CREATE EXTENSION IF NOT EXISTS vector;`, then it succeeds.
 - `.env` is git-ignored and `.env.example` lists every variable with a placeholder value and no real secret.
@@ -155,7 +155,7 @@ flowchart LR
 
 **F2-S2 Polite fetch and change check.** As an admin I want documents fetched politely and processed only when they change so that we respect bank sites and spend nothing on unchanged pages.
 - The fetcher sends a descriptive user agent, obeys robots rules and waits at least 5 seconds between requests to the same domain.
-- The raw bytes are stored in MinIO under their SHA-256. `source_document` records the URL, kind, hash and fetch time.
+- The raw bytes are stored in RustFS under their SHA-256. `source_document` records the URL, kind, hash and fetch time.
 - Given a document whose hash equals the last fetch, then the job ends with status `unchanged` and makes no LLM call.
 - A fetch failure retries with backoff up to 5 attempts. After that the job is `failed` and appears in the admin dead-letter list.
 
@@ -271,7 +271,7 @@ flowchart LR
 **Depends on:** F4, F5 and 15 published cards.
 
 **R1-S1 Deploy.** As the developer I want one VM running everything so that testers can use it.
-- One VM (provider decided this week) runs Caddy, core-api, ai-service, web, Postgres, Redis and MinIO with Docker Compose. HTTPS works on the chosen domain.
+- One VM (provider decided this week) runs Caddy, core-api, ai-service, web, Postgres, Redis and RustFS with Docker Compose. HTTPS works on the chosen domain.
 - A merge to main builds images in GitHub Actions, pushes them to GHCR and deploys over SSH. Flyway migrations run on start.
 - A nightly encrypted `pg_dump` goes to off-server storage and is kept 14 days.
 
@@ -325,7 +325,7 @@ flowchart LR
 **Flow (user):** Statements tab → choose the wallet card and upload the PDF (entering the PDF password if asked) → progress shows parsing → review transactions and their categories, fixing any → see the missed-rewards report: earned, best possible and the gap per category. By then the raw PDF is already deleted.
 
 **F7-S1 Upload and job.** As a user I want to upload a statement safely so that I can see my rewards.
-- `POST /api/v1/statements` accepts a PDF up to 10 MB and 30 pages. It stores the file in MinIO with a 24-hour expiry and queues a `statement.parse` job with idempotency key `statement:{user}:{file_sha256}`. Uploading the same file again returns the existing job.
+- `POST /api/v1/statements` accepts a PDF up to 10 MB and 30 pages. It stores the file in RustFS with a 24-hour expiry and queues a `statement.parse` job with idempotency key `statement:{user}:{file_sha256}`. Uploading the same file again returns the existing job.
 - The PDF password is passed only in the job payload and held in memory. It is never logged or stored; a test checks that it is absent from logs and the database.
 
 **F7-S2 Parse.** As a user I want my transactions read correctly so that the report is right.
