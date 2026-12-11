@@ -8,6 +8,8 @@
 
 **Tech Stack:** Java 21 (Temurin), Gradle Kotlin DSL, Spring Boot (latest stable from start.spring.io), Jackson, networknt json-schema-validator, JUnit 5, AssertJ, jqwik, Testcontainers; Python 3.12, uv, FastAPI, pytest, Ruff; Docker Compose; GitHub Actions.
 
+**Prompts:** one copy-paste prompt per task, for Cursor, Claude Code or any coding agent, in [`docs/superpowers/prompts/f0-f1-task-prompts.md`](../prompts/f0-f1-task-prompts.md).
+
 **Spec:** `docs/plan/roadmap.md` (sections F0 and F1) and `docs/design/solution-design.md` (sections "Data model" and "Rewards engine").
 
 ## Global Constraints
@@ -75,7 +77,7 @@ ai-service/tests/test_health.py
 
 - [ ] **Step 1: Write `.env.example`** with `POSTGRES_USER=pointproof`, `POSTGRES_PASSWORD=change-me`, `POSTGRES_DB=pointproof`, `MINIO_ROOT_USER=pointproof`, `MINIO_ROOT_PASSWORD=change-me-too`, `ANTHROPIC_API_KEY=` (empty).
 - [ ] **Step 2: Write `.gitignore`** with `.env`, `**/build/`, `.gradle/`, `.venv/`, `__pycache__/`, `.idea/`, `.DS_Store`.
-- [ ] **Step 3: Write `infra/docker-compose.yml`.** Images `pgvector/pgvector:pg19`, `redis:7-alpine` (or newer major), `minio/minio` with `server /data --console-address ":9001"`. Named volumes for each. `env_file: ../.env`. Healthchecks: `pg_isready -U $${POSTGRES_USER}`, `redis-cli ping`, `curl -f http://localhost:9000/minio/health/live`; interval 5s, retries 10.
+- [ ] **Step 3: Write `infra/docker-compose.yml`.** First line `name: pointproof`, so Docker Desktop groups the containers under that name. Images `pgvector/pgvector:pg19`, `redis:7-alpine` (or newer major), `minio/minio` with `server /data --console-address ":9001"`. Named volumes for each. `env_file: ../.env`. Healthchecks: `pg_isready -U $${POSTGRES_USER}`, `redis-cli ping`, `curl -f http://localhost:9000/minio/health/live`; interval 5s, retries 10.
 - [ ] **Step 4: Verify.**
   Run: `cp .env.example .env && docker compose -f infra/docker-compose.yml up -d && sleep 30 && docker compose -f infra/docker-compose.yml ps`
   Expected: three services, each `healthy`.
