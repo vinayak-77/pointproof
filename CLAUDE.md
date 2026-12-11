@@ -13,7 +13,7 @@ core-api/     Java 21, Spring Boot, Gradle. Modules: engine (pure Java), app (Sp
 ai-service/   Python 3.12, FastAPI, uv. Chat agent, terms extraction, statement parsing, change summaries.
 web/          Next.js + TypeScript (added in week 4).
 schema/       Shared JSON Schema for reward rules. Single source of truth for both services.
-infra/        docker-compose.yml for Postgres (pgvector), Redis, MinIO.
+infra/        docker-compose.yml for Postgres (pgvector), Redis, RustFS (S3-compatible object store).
 evals/        Eval datasets and runners (extraction, chat, categorisation, change detection).
 docs/plan/    Roadmap: features, stories, acceptance criteria.
 docs/superpowers/  Scope specs and detailed per-feature task plans.
@@ -63,7 +63,7 @@ docs/decisions/    Decision log per feature (see the decision-log skill).
 ## Commands (fill in as the project grows)
 
 ```
-docker compose -f infra/docker-compose.yml up -d   # Postgres, Redis, MinIO
+docker compose -f infra/docker-compose.yml up -d   # Postgres, Redis, RustFS
 cd core-api && ./gradlew test                      # Java tests
 cd ai-service && uv run pytest                     # Python tests
 ```

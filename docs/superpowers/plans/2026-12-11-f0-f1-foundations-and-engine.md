@@ -4,7 +4,7 @@
 
 **Goal:** Both services run locally with one command, the shared reward rule schema exists, and a pure Java rewards engine calculates points exactly for two fictional cards, proven by unit and property tests in CI.
 
-**Architecture:** `infra/docker-compose.yml` runs Postgres (pgvector), Redis and MinIO. `core-api` is a Gradle multi-project: `engine` (plain Java library, no Spring, no database, no clock) and `app` (Spring Boot). `ai-service` is a uv FastAPI project. `schema/reward-rules.schema.json` is the single source of truth for rule sets, and its example files are the engine's test fixtures.
+**Architecture:** `infra/docker-compose.yml` runs Postgres (pgvector), Redis and RustFS (S3-compatible object store). `core-api` is a Gradle multi-project: `engine` (plain Java library, no Spring, no database, no clock) and `app` (Spring Boot). `ai-service` is a uv FastAPI project. `schema/reward-rules.schema.json` is the single source of truth for rule sets, and its example files are the engine's test fixtures.
 
 **Tech Stack:** Java 21 (Temurin), Gradle Kotlin DSL, Spring Boot (latest stable from start.spring.io), Jackson, networknt json-schema-validator, JUnit 5, AssertJ, jqwik, Testcontainers; Python 3.12, uv, FastAPI, pytest, Ruff; Docker Compose; GitHub Actions.
 
@@ -73,17 +73,18 @@ ai-service/tests/test_health.py
 - Modify: `.gitignore` (create if missing)
 
 **Interfaces:**
-- Produces: services `postgres` (port 5432), `redis` (6379), `minio` (9000 API, 9001 console), reading `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` from the root `.env`.
+- Produces: services `postgres` (port 5432), `redis` (6379), `object-store` (RustFS: 9000 S3 API, 9001 console at `/rustfs/console/`), reading `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY` from the root `.env`.
+- Changed during implementation: MinIO's image is no longer published, so RustFS replaces it. See `docs/decisions/F0-foundations.md` D1 and D6.
 
-- [ ] **Step 1: Write `.env.example`** with `POSTGRES_USER=pointproof`, `POSTGRES_PASSWORD=change-me`, `POSTGRES_DB=pointproof`, `MINIO_ROOT_USER=pointproof`, `MINIO_ROOT_PASSWORD=change-me-too`, `ANTHROPIC_API_KEY=` (empty).
+- [ ] **Step 1: Write `.env.example`** with `POSTGRES_USER=pointproof`, `POSTGRES_PASSWORD=change-me`, `POSTGRES_DB=pointproof`, `RUSTFS_ACCESS_KEY=pointproof`, `RUSTFS_SECRET_KEY=change-me-too`, `ANTHROPIC_API_KEY=` (empty).
 - [ ] **Step 2: Write `.gitignore`** with `.env`, `**/build/`, `.gradle/`, `.venv/`, `__pycache__/`, `.idea/`, `.DS_Store`.
-- [ ] **Step 3: Write `infra/docker-compose.yml`.** First line `name: pointproof`, so Docker Desktop groups the containers under that name. Images `pgvector/pgvector:pg19`, `redis:7-alpine` (or newer major), `minio/minio` with `server /data --console-address ":9001"`. Named volumes for each. `env_file: ../.env`. Healthchecks: `pg_isready -U $${POSTGRES_USER}`, `redis-cli ping`, `curl -f http://localhost:9000/minio/health/live`; interval 5s, retries 10.
+- [ ] **Step 3: Write `infra/docker-compose.yml`.** First line `name: pointproof`, so Docker Desktop groups the containers under that name. Images `pgvector/pgvector:pg19`, `redis:7-alpine` (or newer major), `rustfs/rustfs:1.0.7` as service `object-store` with `RUSTFS_CONSOLE_ENABLE=true`. Named volumes for each. `env_file: ../.env` (postgres and object-store). Healthchecks: `pg_isready -U $${POSTGRES_USER}`, `redis-cli ping`, `curl -f http://localhost:9000/health`; interval 5s, retries 10.
 - [ ] **Step 4: Verify.**
   Run: `cp .env.example .env && docker compose -f infra/docker-compose.yml up -d && sleep 30 && docker compose -f infra/docker-compose.yml ps`
   Expected: three services, each `healthy`.
   Run: `docker compose -f infra/docker-compose.yml exec postgres psql -U pointproof -c "CREATE EXTENSION IF NOT EXISTS vector;"`
   Expected: `CREATE EXTENSION`.
-- [ ] **Step 5: Commit** `chore(infra): add local Postgres, Redis and MinIO`.
+- [ ] **Step 5: Commit** `chore(infra): add local Postgres, Redis and RustFS object store`.
 
 ---
 

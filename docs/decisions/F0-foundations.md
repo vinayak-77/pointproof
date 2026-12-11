@@ -109,3 +109,71 @@
 - **Trade-off accepted:** postgres and object-store still receive `ANTHROPIC_API_KEY` from the shared `.env`.
 - **Revisit if:** a second `.env` per service becomes worthwhile, at deploy time at the latest.
 - **Assumptions to confirm:** Redis runs with no password locally. Like Postgres and RustFS, its port is published on all interfaces (`0.0.0.0`), so it is reachable from your LAN. The plan's port syntax was kept; binding to `127.0.0.1` would be a one-line change per service.
+
+### D9. Keep the compose service name `object-store`
+
+- **Area:** infra
+- **Decided by:** Vinayak, 2026-12-11
+- **Decision:** Confirms the service-name half of D6. Clients reach the store at `http://object-store:9000`.
+- **Why:** A vendor-neutral name survives another backend swap without changing client config.
+- **Alternatives considered:**
+  1. `minio`, as in the original plan. Not chosen: it names software that is no longer used.
+  2. `rustfs`. Not chosen: every client config would have to be renamed if the backend changes again.
+- **Trade-off accepted:** Anyone reading the compose file has to look at the image line to see which store runs.
+- **Revisit if:** never, unless a second object store is added.
+- **Assumptions to confirm:** the `RUSTFS_*` credential names (the other half of D6) are still unconfirmed.
+
+### D10. Update the MinIO references in place; leave the task prompts file unchanged
+
+- **Area:** scope / docs
+- **Decided by:** Vinayak, 2026-12-11 (asked for the docs to be updated). Claude (for review) chose to leave the prompts file.
+- **Decision:** `CLAUDE.md`, `docs/design/solution-design.md`, `docs/plan/roadmap.md` and the F0/F1 plan now say RustFS. The plan's Task 1 describes what was built and points to D1 and D6. `docs/superpowers/prompts/f0-f1-task-prompts.md` still says MinIO.
+- **Why:** Docs that describe the system should match it. The prompts file records what was asked, and Task 1 is already done, so it will not be pasted again.
+- **Alternatives considered:**
+  1. Also rewrite the prompts file. Not chosen: it would hide the fact that the original request named MinIO, which D1 explains.
+  2. Fix each document when a later task touches it. Not chosen: Vinayak asked for the update now, and in the meantime Claude would keep reading "MinIO" in CLAUDE.md and the design doc.
+- **Trade-off accepted:** A search for "MinIO" still finds the prompts file and this decision log.
+- **Revisit if:** the Task 1 prompt is ever reused.
+- **Assumptions to confirm:** none.
+
+### D11. Use RustFS bucket lifecycle rules for the 24-hour statement expiry (verified)
+
+- **Area:** infra / backend
+- **Decided by:** Claude (for review); verification requested by Vinayak, 2026-12-11
+- **Decision:** Delete uploaded statements after 24 hours with an S3 bucket lifecycle `Expiration` rule on RustFS, as the solution design plans. This resolves the open question in D1.
+- **Why:** Verified on `rustfs/rustfs:1.0.7` with the AWS CLI:
+  - `PutBucketLifecycleConfiguration` with `Expiration.Days=1` is accepted, and `Get…` returns it unchanged.
+  - Uploaded objects get the S3 `x-amz-expiration` header with the expected expiry date and rule id.
+  - A rule with an `Expiration.Date` already in the past really deleted the object: within about 9 minutes, `ListObjectsV2` returned nothing and `HeadObject` returned 404. A control object under the 1-day rule stayed.
+- **Alternatives considered:**
+  1. A core-api scheduler that deletes statement objects older than 24 hours. Not chosen: it duplicates a feature the store already has, and a missed run leaves sensitive statements behind.
+  2. Delete the object as soon as `statement.parse` finishes. Not chosen: a failed job that is retried needs the file, and a job that never runs would leave it forever. This can still be added on top of the lifecycle rule.
+- **Trade-off accepted:** Deletion runs on RustFS's background scan, so objects can outlive the 24 hours by some minutes (the exact scan interval wasn't measured). Days-based rules round up to the next midnight UTC, as on AWS S3, so a statement can last up to about 48 hours.
+- **Revisit if:** the privacy promise to users needs deletion at exactly 24 hours. In that case, add delete-after-parse plus a scheduled sweep.
+- **Assumptions to confirm:** the up-to-48-hour retention from midnight rounding is acceptable, or the user-facing copy says "within 48 hours".
+
+### D12. Keep the credential names `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`
+
+- **Area:** infra
+- **Decided by:** Vinayak, 2026-12-11
+- **Decision:** Confirms the credential half of D6. `.env.example` keeps `RUSTFS_ACCESS_KEY` and `RUSTFS_SECRET_KEY` instead of the `MINIO_ROOT_*` names from the original task.
+- **Why:** RustFS reads these names directly through `env_file`, so no remapping is needed.
+- **Alternatives considered:**
+  1. Keep `MINIO_ROOT_*` and remap in compose. Not chosen: compose can't interpolate from `../.env` without an `sh -c` entrypoint wrapper, and the names would describe software that isn't used.
+  2. Neutral names such as `OBJECT_STORE_ACCESS_KEY`. Not chosen: they still need a remap for RustFS, with the same wrapper problem.
+- **Trade-off accepted:** A backend swap means renaming these keys in everyone's `.env`.
+- **Revisit if:** the object store backend changes.
+- **Assumptions to confirm:** none.
+
+### D13. Publish all ports on `127.0.0.1` only
+
+- **Area:** infra
+- **Decided by:** Vinayak, 2026-12-11 (Claude recommended it)
+- **Decision:** Port mappings are `127.0.0.1:<port>:<port>` for 5432, 6379, 9000 and 9001. This resolves the open assumption in D8.
+- **Why:** With `0.0.0.0`, Postgres, Redis (no password) and RustFS were reachable from any device on the LAN. Verified after the change: all ports answer on localhost and are closed on the machine's LAN IP. Containers still talk to each other over the compose network.
+- **Alternatives considered:**
+  1. Keep `0.0.0.0` and add a Redis password. Not chosen: Postgres and RustFS would still be exposed, with the placeholder passwords from `.env.example`.
+  2. Publish no ports and reach the services only from inside the compose network. Not chosen: core-api, ai-service and Testcontainers-free local runs from IntelliJ need localhost access while the apps run outside Docker.
+- **Trade-off accepted:** Another device (such as a phone testing the web app) can't reach these services directly. It shouldn't need to; it talks to the web app.
+- **Revisit if:** a dev setup needs access from another machine. Use an SSH tunnel rather than reopening the ports.
+- **Assumptions to confirm:** none.

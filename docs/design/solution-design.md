@@ -38,7 +38,7 @@ flowchart LR
   subgraph Stores
     PG[(Postgres + pgvector)]
     RD[(Redis<br/>Streams, limits)]
-    S3[(MinIO<br/>raw documents)]
+    S3[(RustFS<br/>raw documents)]
   end
   subgraph External
     LLM[Claude API]
@@ -67,7 +67,7 @@ The AI service never writes to the database directly. It reads and writes throug
 | Web (Next.js, TypeScript) | UI: wallet, chat, card pages, statement upload, alerts, admin review screens | Business logic |
 | Postgres + pgvector | All durable data, including job status and LLM call log |  |
 | Redis | Job queue (Streams), rate limits, spend counters, short-lived caches | Anything that must survive a restart |
-| MinIO | Raw documents and uploaded statements, behind an S3 API so a cloud bucket can replace it |  |
+| RustFS (compose service `object-store`) | Raw documents and uploaded statements, behind an S3 API so a cloud bucket can replace it. Replaced MinIO, whose image is no longer published (F0 D1). Clients use path-style addressing |  |
 
 ## Data model
 
@@ -78,7 +78,7 @@ Rules are stored as versioned, schema-validated JSON documents, and everything a
 | `app_user` | id, email, display\_name, locale (en; hi after launch), created\_at, deleted\_at | Soft delete, then hard purge after 7 days |
 | `card` | id, issuer, name, network, variant, status (active, discontinued) | One row per product, not per user |
 | `wallet_card` | user\_id, card\_id, nickname, added\_at | No card numbers, ever |
-| `source_document` | id, card\_id, url, kind (html, pdf), sha256, fetched\_at, object\_key | Raw file in MinIO under its hash |
+| `source_document` | id, card\_id, url, kind (html, pdf), sha256, fetched\_at, object\_key | Raw file in RustFS under its hash |
 | `rule_set` | id, card\_id, version, status (draft, in\_review, published, superseded), rules JSONB, schema\_version, created\_from\_job | Unique (card\_id, version); one published per card |
 | `rule_source` | rule\_set\_id, rule\_key, source\_document\_id, quote, char\_start, char\_end | Citation for every rule |
 | `review_item` | id, rule\_set\_id, rule\_key, issue (low\_confidence, quote\_mismatch, changed), status, reviewer, decided\_at | Admin review queue |
@@ -162,7 +162,7 @@ flowchart LR
 ```
 
 1. **Fetch.** `httpx` with a descriptive user agent, robots rules respected, one request every few seconds per bank. PDFs and HTML both supported.
-2. **Change check.** SHA-256 of the raw bytes. Same hash as the last fetch means no work and no LLM cost. New raw files go to MinIO under their hash.
+2. **Change check.** SHA-256 of the raw bytes. Same hash as the last fetch means no work and no LLM cost. New raw files go to RustFS under their hash.
 3. **Normalise and chunk.** `pdfplumber` for PDFs, `trafilatura` for HTML. Text keeps page and section anchors. Chunks are embedded locally with a small open model (fastembed, CPU) into pgvector for chat search, so embeddings cost nothing.
 4. **Extract.** One structured-output call per card with the relevant sections, using the Pydantic model generated from the rule schema. The prompt requires a verbatim quote for every rule and "unknown" instead of a guess. Results are cached by document hash.
 5. **Validate.** Three checks in code: the JSON matches the schema; every quote appears verbatim in the source text (catches invented rules); sanity rules (a multiplier between 1 and 20, caps positive, no category both excluded and accelerated).
@@ -202,7 +202,7 @@ The chat agent is a tool-using loop we host ourselves in the AI service (Claude 
 
 Statement processing is parse-first, LLM-last: deterministic parsers handle known layouts, and the model only sees masked text when a parser cannot cope.
 
-1. **Upload.** The web app sends the PDF to core API, which stores it in MinIO with a 24-hour expiry rule and queues a `statement.parse` job. Indian bank statements are usually password-protected; the password is passed in the job payload, held in memory only, and never logged or stored.
+1. **Upload.** The web app sends the PDF to core API, which stores it in RustFS with a 24-hour expiry rule and queues a `statement.parse` job. Indian bank statements are usually password-protected; the password is passed in the job payload, held in memory only, and never logged or stored.
 2. **Extract text.** `pikepdf` decrypts, `pdfplumber` reads tables and text.
 3. **Parse.** One parser per issuer layout (6 issuers at beta) using table positions and regular expressions, producing date, description, amount, debit or credit. Unknown layouts fall back to the LLM on masked text with a strict transaction schema, flagged for the user to confirm.
 4. **Mask.** Before anything leaves the parser: card numbers, the user's name, phone numbers, emails and address lines are replaced with tokens. Masking is unit-tested with fixtures from every supported layout.
@@ -273,7 +273,7 @@ The safest data is data we never hold, so the design avoids card numbers, bank l
 - **Sign-in.** Google sign-in and email one-time codes through Spring Security. Sessions are short-lived JWTs in secure, httpOnly, SameSite cookies with refresh rotation. No passwords stored.
 - **Authorisation.** Every query is scoped by user id in the repository layer; admin endpoints need an admin role. Integration tests check that one user can never read another's data.
 - **Service-to-service.** The AI service calls core API with a shared service token over the private Docker network; internal endpoints are not exposed through the reverse proxy.
-- **Data at rest.** Postgres on an encrypted volume; MinIO bucket private with server-side encryption; backups encrypted before upload.
+- **Data at rest.** Postgres on an encrypted volume; RustFS bucket private with server-side encryption; backups encrypted before upload.
 - **Personal data.** Masking before any LLM call (see Statements); spends hold masked merchant text only; account deletion removes all user rows and objects within 7 days, logged.
 - **Prompt injection.** Bank pages and statements are treated as untrusted content: passed only in tool results, never in system prompts; the agent has no tool that writes data or sends messages; extracted rules must still pass quote checks and human review.
 - **Abuse and cost.** Per-user and per-IP rate limits in Redis on chat and uploads; upload size and page limits; daily chat quota per user.
@@ -306,7 +306,7 @@ Deterministic code gets conventional tests; anything a model does gets an eval w
 | Layer | Tests |
 | --- | --- |
 | Rewards engine | Unit tests for every rule type and cap boundary; property-based invariants (jqwik); golden worked examples per card |
-| Core API | Spring Boot slice tests; Testcontainers for Postgres, Redis and MinIO; authorisation tests across users; OpenAPI contract tests |
+| Core API | Spring Boot slice tests; Testcontainers for Postgres, Redis and RustFS; authorisation tests across users; OpenAPI contract tests |
 | AI service | pytest with recorded model responses (no live calls); masking fixtures per statement layout; parser tests per issuer |
 | Contract | JSON Schema shared by both services; a CI step validates Pydantic models and Java DTOs against it |
 | Web | Playwright smoke tests for sign-in, wallet, chat and upload |
@@ -324,7 +324,7 @@ Evals that call a model run on pull requests that change prompts, the rule schem
 
 One small Linux server runs everything with Docker Compose. It is the cheapest setup that still looks like production, and every part can move to a managed service later without code changes.
 
-- **Server.** One VM with about 4 GB RAM (free-tier or low-cost provider, picked during week 6). Containers: Caddy (reverse proxy, automatic HTTPS), core-api, ai-service, web, Postgres with pgvector, Redis, MinIO.
+- **Server.** One VM with about 4 GB RAM (free-tier or low-cost provider, picked during week 6). Containers: Caddy (reverse proxy, automatic HTTPS), core-api, ai-service, web, Postgres with pgvector, Redis, RustFS.
 - **Images.** Built in GitHub Actions, pushed to GitHub Container Registry, tagged by commit.
 - **CI/CD.** Pull request: build, unit and integration tests, lint, schema contract check, plus evals when prompts change. Merge to main: build images, then deploy over SSH with `docker compose pull && up -d`; Flyway migrations run on core-api start.
 - **Environments.** Local (Docker Compose on the Mac) and production. A staging stack on the same VM is optional if memory allows.
