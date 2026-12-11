@@ -30,7 +30,6 @@ Two services split by kind of work: the Java core is the system of record and do
 flowchart LR
   subgraph Clients
     WEB[Web app<br/>Next.js]
-    TG[Telegram bot]
   end
   subgraph Services
     CORE[Core API<br/>Java 21, Spring Boot<br/>rewards engine]
@@ -47,7 +46,6 @@ flowchart LR
     MAIL[Email provider]
   end
   WEB --> CORE
-  TG --> CORE
   CORE --> PG
   CORE --> RD
   CORE --> S3
@@ -64,7 +62,7 @@ The AI service never writes to the database directly. It reads and writes throug
 
 | Component | Owns | Does not own |
 | --- | --- | --- |
-| Core API (Java 21, Spring Boot) | Users and auth, wallets, cards, versioned rule sets, rewards engine, spends, review queue, schedulers, Telegram webhook, email sending, DB migrations | Any LLM call |
+| Core API (Java 21, Spring Boot) | Users and auth, wallets, cards, versioned rule sets, rewards engine, spends, review queue, schedulers, notifications, sign-in code emails, DB migrations | Any LLM call |
 | AI service (Python 3.12, FastAPI) | Chat agent loop, terms fetching and extraction, statement parsing and masking, merchant categorisation, change summaries, embeddings | Persistent state, reward maths |
 | Web (Next.js, TypeScript) | UI: wallet, chat, card pages, statement upload, alerts, admin review screens | Business logic |
 | Postgres + pgvector | All durable data, including job status and LLM call log |  |
@@ -77,7 +75,7 @@ Rules are stored as versioned, schema-validated JSON documents, and everything a
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
-| `app_user` | id, email, display\_name, locale (en, hi), telegram\_chat\_id, created\_at, deleted\_at | Soft delete, then hard purge after 7 days |
+| `app_user` | id, email, display\_name, locale (en; hi after launch), created\_at, deleted\_at | Soft delete, then hard purge after 7 days |
 | `card` | id, issuer, name, network, variant, status (active, discontinued) | One row per product, not per user |
 | `wallet_card` | user\_id, card\_id, nickname, added\_at | No card numbers, ever |
 | `source_document` | id, card\_id, url, kind (html, pdf), sha256, fetched\_at, object\_key | Raw file in MinIO under its hash |
@@ -175,7 +173,7 @@ flowchart LR
 
 The chat agent is a tool-using loop we host ourselves in the AI service (Claude Messages API, manual loop), so we control tool budgets, logging and the final grounding check. The model decides which tools to call; the tools do all lookups and maths.
 
-**Request path.** Web or Telegram → core API `POST /chat` (auth, rate limit, budget check) → AI service `POST /agent/turn` with user id and message → tool calls back to core API internal endpoints → answer streamed back over Server-Sent Events.
+**Request path.** Web app → core API `POST /chat` (auth, rate limit, budget check) → AI service `POST /agent/turn` with user id and message → tool calls back to core API internal endpoints → answer streamed back over Server-Sent Events.
 
 | Tool | Backed by | Returns |
 | --- | --- | --- |
@@ -198,7 +196,7 @@ The chat agent is a tool-using loop we host ourselves in the AI service (Claude 
 
 **Models.** The cheapest capable model (planned: Claude Haiku 5.5) for chat and categorisation; a stronger model for extraction. Model ids live in one config file so they can be swapped after evals. The stable system prompt and tool definitions are prompt-cached.
 
-**Languages and channels.** The reply uses the user's language (English or Hindi, detected per message, defaulting to the profile setting); numbers and card names stay in English digits. Telegram uses the same endpoint: the core API's webhook links a chat to an account through a one-time code from the web app, then forwards messages like any other client.
+**Language.** English at launch. Hindi answers come after launch (the reply will use the user's language, detected per message; numbers and card names stay in English digits).
 
 ## Statements
 
@@ -224,11 +222,19 @@ All three are scheduled or on-demand replays through the same engine, so they ne
 3. On a change, a section-level diff (`difflib` on normalised text) finds the changed passages. Only those passages go to the model, which classifies the change (earn rate, cap, exclusion, fee, cosmetic) and re-extracts the affected rules.
 4. A draft rule version enters the review queue tagged "changed". Cosmetic changes are auto-closed after review.
 5. On publish, core API replays each affected user's last 90 days of spends (or their spend profile if no statements) under the old and new versions and computes the yearly rupee impact.
-6. Users whose impact passes a threshold (default ₹100 a year) get an email and Telegram alert: what changed, the quote, the effective date, and the impact.
+6. Users whose impact passes a threshold (default ₹100 a year) get an in-app notification: what changed, the quote, the effective date, and the impact.
+
+**Notifications.** At launch every alert (devaluation, expiry, milestone, renewal verdict, statement ready) is a row in a `notification` table shown in the web app's Notifications tab, with a dedupe key so a scheduled job can never alert twice. Email and phone push come after launch.
+
+**Card change history.** Each published rule-set version keeps its change summary and the old and new quotes of changed rules; the public card page lists them by date.
 
 **Points expiry reminders.** Users enter balances and expiry dates. A daily job sends reminders at 60, 30 and 7 days, each with the best redemption value from the rule set.
 
 **New card advisor.** Builds a yearly spend profile from statements (or a short questionnaire), replays it through every published card, subtracts fees net of waivers, and ranks cards by net yearly value against the user's current best card. The chat agent uses the same endpoint through `compare_new_card`.
+
+**Milestone and fee waiver tracker.** Uses the wallet card's anniversary to define the card year, sums eligible recorded spend per milestone and waiver, and asks the engine what the remaining spend is worth on this card against the user's next best card.
+
+**Keep, downgrade or cancel verdict.** 45 days before a card's anniversary, replays the user's spend profile to price three options: keep (rewards minus fee, fee waived if projected spend meets the waiver), downgrade (each lower-fee card from the same issuer) and cancel (value lost when spends move to the next best wallet cards). All three figures are shown with citations.
 
 ## APIs and async jobs
 
@@ -355,6 +361,6 @@ One small Linux server runs everything with Docker Compose. It is the cheapest s
 **Open questions**
 
 - [ ] Which hosting provider for the VM (decide by week 6)
-- [ ] Which transactional email provider (decide by week 10)
+- [ ] Which transactional email provider for sign-in codes (decide by week 4; change alerts by email come after launch)
 - [ ] Final model per purpose after the first eval runs (week 4)
 - [ ] Whether the web app is served from the VM or a separate free host
