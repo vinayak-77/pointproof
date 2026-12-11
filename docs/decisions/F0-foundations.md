@@ -177,3 +177,16 @@
 - **Trade-off accepted:** Another device (such as a phone testing the web app) can't reach these services directly. It shouldn't need to; it talks to the web app.
 - **Revisit if:** a dev setup needs access from another machine. Use an SSH tunnel rather than reopening the ports.
 - **Assumptions to confirm:** none.
+
+### D14. Statement retention of up to 48 hours is acceptable
+
+- **Area:** scope / privacy
+- **Decided by:** Vinayak, 2026-12-11
+- **Decision:** Resolves the open assumption in D11. Uploaded statements are deleted only by the RustFS lifecycle rule (`Expiration.Days=1`), which can keep a file for up to about 48 hours. User-facing copy must say "within 48 hours", not "after 24 hours".
+- **Why:** Lifecycle expiry alone is simple and reliable, and the extra day is an acceptable privacy cost for a single-user project.
+- **Alternatives considered:**
+  1. Delete the file as soon as `statement.parse` succeeds, with the lifecycle rule as a backstop. Not chosen for now: it adds delete handling to the job, and the shorter retention isn't needed yet.
+  2. A core-api scheduled sweep that deletes objects older than exactly 24 hours. Not chosen: it duplicates the lifecycle rule and is one more job to monitor within the $10/month budget.
+- **Trade-off accepted:** Sensitive statement PDFs can stay stored for up to about 48 hours.
+- **Revisit if:** PointProof gets users other than Vinayak, or the privacy copy needs to promise 24 hours.
+- **Assumptions to confirm:** none.
