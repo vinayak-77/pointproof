@@ -17,6 +17,8 @@ infra/        docker-compose.yml for Postgres (pgvector), Redis, MinIO.
 evals/        Eval datasets and runners (extraction, chat, categorisation, change detection).
 docs/plan/    Roadmap: features, stories, acceptance criteria.
 docs/superpowers/  Scope specs and detailed per-feature task plans.
+docs/decisions/    Decision log per feature (see the decision-log skill).
+.claude/skills/    Project skills: pointproof-ui, decision-log.
 ```
 
 ## Architecture rules
@@ -45,6 +47,18 @@ docs/superpowers/  Scope specs and detailed per-feature task plans.
 - Every engine rule type gets unit tests, including caps, exclusions and edge cases at the cap boundary.
 - Small commits with clear messages. One feature per branch, merged by pull request.
 - No secrets in the repo. Use `.env` files that are git-ignored, with a committed `.env.example`.
+
+## UI (mandatory for anything a user sees)
+
+- Use the `pointproof-ui` skill (`.claude/skills/pointproof-ui/SKILL.md`) before writing or changing any page, component, style or copy in `web/`.
+- PointProof must look like a precise finance product, never like a generated template. Only the skill's design tokens are allowed: no default Tailwind palette colours, gradients, large radii, decorative badges or emoji.
+- A UI change is done only when the skill's review gate passes. Attach 360px and 1280px screenshots, in light and dark, to the PR.
+
+## Design decisions (mandatory for all code)
+
+- Use the `decision-log` skill (`.claude/skills/decision-log/SKILL.md`) for every frontend, backend, database, AI, schema or infra change.
+- Log every decision in `docs/decisions/F<N>-<feature>.md`. Each entry gives the reason, at least two alternatives considered, and why each was not chosen.
+- List the decisions in the PR body and in the report when a task is done. Put open assumptions at the top of that report so Vinayak can answer them.
 
 ## Commands (fill in as the project grows)
 
