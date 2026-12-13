@@ -32,7 +32,7 @@
 
 These do not block Task 1. They are listed again in each task that needs them.
 
-1. **Issuer allow-list (Task 2).** Which banks issue the cards you hold? Only their official domains go on the allow-list (starting with `hdfcbank.com` and `hsbc.co.in` from the real-card check).
+1. **Issuer allow-list (Task 2).** Answered: Vinayak's own cards (Amex Platinum Reserve, ICICI Sapphiro, HSBC Live+, HDFC Regalia Gold, HDFC Swiggy, HSBC TravelOne) give four issuers to start: `americanexpress.com`, `icicibank.com`, `hsbc.co.in`, `hdfcbank.com`. The other launch issuers from the scope doc are added as their cards are registered.
 2. **Extraction model (Task 7).** The plan uses `claude-opus-5-5` (effort `high`) for extraction, as CLAUDE.md says ("a stronger model only for one-off rule extraction"). Estimate: about $0.30 per card per run (35K tokens in, 8K out, at $4 and $20 per million). Five cards with a couple of re-runs is about $3, once; unchanged documents cost $0 after that because of the hash check. Sonnet 5.5 would be about half that. The model is one line in `models.yaml`, so this can change after the eval (Task 12).
 3. **Eval schedule (Task 12).** The roadmap says "nightly on main". A real eval run costs about $1.50 (5 cards), so nightly would be about $45 a month, over the $10 budget. The plan runs it on pull requests that change the prompt, schema or model config, and on manual dispatch. See D12.
 
@@ -176,7 +176,7 @@ docs/explainers/F2-card-knowledge-pipeline.md   # Task 12
 - `POST /admin/cards/{id}/refresh` → `202 { "refresh_id", "job_ids" }`: same job creation for the card's active sources. If a refresh for the card is still `fetching` or `extracting`, return `409` with its id.
 - `GET /admin/cards` and `GET /admin/cards/{id}`: card, sources, latest refresh, published version number, open draft id.
 
-- [ ] **Step 1: Ask Vinayak** which issuers his cards come from and add their official domains to `issuers.yml` (start with `hdfcbank.com`, `hsbc.co.in`). Tests use `demo-bank.example`, added by a test profile only.
+- [ ] **Step 1:** Put `americanexpress.com`, `icicibank.com`, `hsbc.co.in` and `hdfcbank.com` in `issuers.yml` (the issuers of Vinayak's own cards). Tests use `demo-bank.example`, added by a test profile only.
 - [ ] **Step 2: Write the failing tests.** `IssuerAllowListTest`: allows `https://www.demo-bank.example/cards/gold`; rejects `http://…`, `https://demo-bank.example.evil.com/…`, `https://evil-demo-bank.example/…`, `https://user@demo-bank.example/…`, `https://demo-bank.example:8443/…`, and a `file:` URL. `CardAdminControllerIT`: no token → 401; service token on `/admin/cards` → 403; valid create → 201 with 2 jobs, 2 outbox rows, refresh `fetching`, all in the database; one bad URL among two → 400 and zero rows in `card`, `job`, `outbox`; duplicate slug → 409; refresh while `fetching` → 409.
 - [ ] **Step 3: Run, see them fail. Step 4: Implement. Step 5: Run, see them pass, then `./gradlew test`.**
 - [ ] **Step 6: Decisions, challenges, commit.** `feat(core): card registry and admin/service auth (F2-S1)`

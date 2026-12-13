@@ -46,7 +46,7 @@ You are working in the PointProof repo. Task 1 is done: the pipeline tables and 
 
 Read first, and follow them: CLAUDE.md, .claude/skills/decision-log/SKILL.md, D5 in docs/decisions/F2-card-knowledge-pipeline.md, and "Task 2" in docs/superpowers/plans/2026-12-13-f2-card-knowledge-pipeline.md. Work on Task 2 only.
 
-Before coding, ask me which banks issue my cards, and put only their official domains in core-api/app/src/main/resources/issuers.yml (start with hdfcbank.com and hsbc.co.in). Tests use demo-bank.example from a test profile only.
+Put only these official domains in core-api/app/src/main/resources/issuers.yml (the issuers of my cards): americanexpress.com, icicibank.com, hsbc.co.in, hdfcbank.com. Tests use demo-bank.example from a test profile only.
 
 Goal:
 1. Spring Security: /admin/** needs "Authorization: Bearer ${ADMIN_API_TOKEN}" (role ADMIN), /internal/** needs "Bearer ${SERVICE_TOKEN}" (role SERVICE), /actuator/health open, everything else denied. Constant-time comparison. Add both variables to .env.example with placeholders.
