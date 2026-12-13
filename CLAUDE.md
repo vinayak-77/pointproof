@@ -19,6 +19,7 @@ docs/plan/    Roadmap: features, stories, acceptance criteria.
 docs/superpowers/  Scope specs and detailed per-feature task plans.
 docs/decisions/    Decision log per feature (see the decision-log skill).
 docs/challenges/   Problems hit per feature and how they were solved (see docs/challenges/README.md).
+docs/explainers/   How each feature works: flows, code and worked examples (see docs/explainers/README.md).
 .claude/skills/    Project skills: pointproof-ui, decision-log.
 ```
 
@@ -66,6 +67,11 @@ docs/challenges/   Problems hit per feature and how they were solved (see docs/c
 - Record every real problem hit during a task in `docs/challenges/F<N>-<feature>.md`, using the format in `docs/challenges/README.md`: problem with evidence, why it was hard, what was tried (including what failed), resolution with links to decisions, and the lesson.
 - A challenge is something that did not go to plan: a broken tool or image, a confusing failure, real data that did not fit, conflicting sources, a hard trade-off. If a task had none, say "No challenges" in the report. Never invent one.
 - List new challenge entries (one line each) in the task report and the PR body, next to the decisions.
+
+## Explainer (mandatory for every feature)
+
+- When the last task of a roadmap feature is done, write `docs/explainers/F<N>-<feature>.md` following `docs/explainers/README.md`: related tasks bundled together, a Mermaid flow per bundle, real code excerpts, at least one worked example from the tests, how it is tested, and interview questions.
+- Write it from the merged code, link the decision and challenge entries it relies on, and include it in the feature's final PR. If a later task changes the feature, update the explainer in that PR.
 
 ## Commands (fill in as the project grows)
 
