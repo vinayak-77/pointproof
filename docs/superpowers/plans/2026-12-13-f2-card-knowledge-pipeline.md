@@ -33,8 +33,9 @@
 These do not block Task 1. They are listed again in each task that needs them.
 
 1. **Issuer allow-list (Task 2).** Answered: Vinayak's own cards (Amex Platinum Reserve, ICICI Sapphiro, HSBC Live+, HDFC Regalia Gold, HDFC Swiggy, HSBC TravelOne) give four issuers to start: `americanexpress.com`, `icicibank.com`, `hsbc.co.in`, `hdfcbank.com`. The other launch issuers from the scope doc are added as their cards are registered.
-2. **Extraction model (Task 7).** The plan uses `claude-opus-5-5` (effort `high`) for extraction, as CLAUDE.md says ("a stronger model only for one-off rule extraction"). Estimate: about $0.30 per card per run (35K tokens in, 8K out, at $4 and $20 per million). Five cards with a couple of re-runs is about $3, once; unchanged documents cost $0 after that because of the hash check. Sonnet 5.5 would be about half that. The model is one line in `models.yaml`, so this can change after the eval (Task 12).
-3. **Eval schedule (Task 12).** The roadmap says "nightly on main". A real eval run costs about $1.50 (5 cards), so nightly would be about $45 a month, over the $10 budget. The plan runs it on pull requests that change the prompt, schema or model config, and on manual dispatch. See D12.
+2. **Extraction model (Task 7).** Proposed, waiting for Vinayak's yes: the plan uses `claude-opus-5-5` (effort `high`) for extraction, as CLAUDE.md says ("a stronger model only for one-off rule extraction"). Estimate: about $0.30 per card per run (35K tokens in, 8K out, at $4 and $20 per million). Five cards with a couple of re-runs is about $3, once; unchanged documents cost $0 after that because of the hash check. Sonnet 5.5 would be about half that. The model is one line in `models.yaml`, so this can change after the eval (Task 12).
+3. **Eval schedule (Task 12).** Answered 2026-12-13: no nightly run. The eval runs only on pull requests that change the prompt, schema or model config, and on manual dispatch (D12).
+4. **Spending limit.** Answered 2026-12-13: Vinayak wants no surprise charges. Two hard stops: (a) the Anthropic account uses prepaid credits with auto-reload off, so it can never be charged more than the credit bought (start with $5); (b) `LLM_MONTHLY_BUDGET_USD=5` in `.env`, and the code refuses any call once the month's logged cost reaches it (Task 7).
 
 ## Review Focus
 

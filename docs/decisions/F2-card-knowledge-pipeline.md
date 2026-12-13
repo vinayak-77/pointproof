@@ -155,7 +155,7 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 ### D12. The extraction eval runs on pull requests that change extraction, not nightly
 
 - **Area:** AI, infra
-- **Decided by:** Claude (for review)
+- **Decided by:** Vinayak, 2026-12-13
 - **Decision:** `eval-extraction.yml` runs on pull requests touching the prompt, `models.yaml`, the extraction code or `schema/`, and on manual dispatch. The gate is "overall field F1 no more than 2 points below the latest result on main".
 - **Why:** a real run costs about $1.50 (5 cards with no cache), so the roadmap's nightly run would cost about $45 a month, over the $10 budget, while measuring nothing new when nothing changed.
 - **Alternatives considered:**
@@ -163,7 +163,7 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
   2. Score recorded outputs only (free). Not chosen: it cannot detect a prompt or model change, which is the point of the eval.
 - **Trade-off accepted:** a bank changing its page is not caught by the eval; the refresh and review flow catches that instead.
 - **Revisit if:** the budget grows, or the radar feature needs scheduled runs.
-- **Assumptions to confirm:** Vinayak agrees to change the roadmap's "nightly on main".
+- **Assumptions to confirm:** none. Vinayak agreed on 2026-12-13 to drop the nightly run.
 
 ### D13. Bank terms are not masked before extraction
 
