@@ -6,6 +6,9 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.function.Consumer;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Test access to the shared {@code schema/} folder (its location comes from the Gradle test task),
@@ -17,6 +20,7 @@ final class Fixtures {
     static final LocalDate DEFAULT_DATE = LocalDate.of(2027, 1, 15);
 
     private static final RuleSetParser PARSER = new RuleSetParser();
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private Fixtures() {
     }
@@ -41,6 +45,16 @@ final class Fixtures {
 
     static RuleSetParser parser() {
         return PARSER;
+    }
+
+    /**
+     * Parses a fixture after {@code change} edits its JSON tree, so a test can vary one rule and still go through
+     * schema validation and the parser's checks.
+     */
+    static RuleSet parseModified(String fileName, Consumer<ObjectNode> change) {
+        ObjectNode tree = (ObjectNode) JSON.readTree(read(fileName));
+        change.accept(tree);
+        return PARSER.parse(JSON.writeValueAsString(tree));
     }
 
     static RuleSet gold() {

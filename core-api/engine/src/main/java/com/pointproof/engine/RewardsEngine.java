@@ -27,29 +27,98 @@ public final class RewardsEngine {
             throw new IllegalArgumentException("Purchase amount must be positive, was " + amount.toPlainString());
         }
 
+        Exclusion exclusion = earnExclusion(rules, purchase);
+        if (exclusion != null) {
+            ExplanationStep step = new ExplanationStep(exclusion.key(),
+                    "Excluded from earn by rule " + exclusion.key() + ", so nothing is earned", 0);
+            return new RewardResult(0, rules.rewardUnit(), value(rules, 0), List.of(exclusion.key()),
+                    List.of(), List.of(), List.of(step), state);
+        }
+
         Earn earn = rules.earn();
         List<ExplanationStep> explanation = new ArrayList<>();
         List<String> appliedRuleKeys = new ArrayList<>();
         BigDecimal cycle = state.cycleEligibleSpend();
-        long base;
+        long earned;
         BigDecimal newCycle;
 
         if (earn.minTxnAmount() != null && amount.compareTo(earn.minTxnAmount()) < 0) {
-            base = 0;
+            // Below the minimum nothing is earned at all: no base, no accelerator.
+            earned = 0;
             newCycle = cycle;
             explanation.add(new ExplanationStep(earn.key(),
                     "Below the minimum transaction of " + rupees(earn.minTxnAmount()) + ", so no base earn", 0));
         } else {
-            base = baseUnits(earn, amount, cycle);
+            long base = baseUnits(earn, amount, cycle);
             newCycle = cycle.add(amount);
             appliedRuleKeys.add(earn.key());
             explanation.add(new ExplanationStep(earn.key(), describeBase(rules, amount, base), base));
+            earned = base;
+
+            ChosenAccelerator chosen = chooseAccelerator(rules, purchase, base);
+            if (chosen != null) {
+                earned = Math.addExact(earned, chosen.bonus());
+                appliedRuleKeys.add(chosen.accelerator().key());
+                explanation.add(new ExplanationStep(chosen.accelerator().key(),
+                        describeBonus(rules, chosen, amount), chosen.bonus()));
+            }
         }
 
-        long earned = base;
         PeriodState newState = new PeriodState(state.capUsed(), state.milestoneSpend(), newCycle, state.cardOpenedOn());
         return new RewardResult(earned, rules.rewardUnit(), value(rules, earned), appliedRuleKeys,
                 List.of(), List.of(), explanation, newState);
+    }
+
+    private record ChosenAccelerator(Accelerator accelerator, long bonus) {
+    }
+
+    /** The first exclusion, in list order, that removes this purchase from earn; null if none. */
+    private static Exclusion earnExclusion(RuleSet rules, Purchase purchase) {
+        for (Exclusion exclusion : rules.exclusions()) {
+            if (exclusion.excludesFrom().contains(ExclusionScope.EARN) && exclusion.when().matches(purchase)) {
+                return exclusion;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Of the accelerators whose condition matches, the one with the largest positive bonus; on a tie the first in
+     * list order wins. Null when none matches or none adds anything.
+     */
+    private static ChosenAccelerator chooseAccelerator(RuleSet rules, Purchase purchase, long base) {
+        ChosenAccelerator best = null;
+        for (Accelerator accelerator : rules.accelerators()) {
+            if (!accelerator.when().matches(purchase)) {
+                continue;
+            }
+            long bonus = bonus(accelerator.boost(), purchase.amount(), base);
+            if (bonus > 0 && (best == null || bonus > best.bonus())) {
+                best = new ChosenAccelerator(accelerator, bonus);
+            }
+        }
+        return best;
+    }
+
+    /** Units the accelerator adds on top of the base, floored. A percent rate is always per transaction. */
+    private static long bonus(Boost boost, BigDecimal amount, long base) {
+        return switch (boost) {
+            case Multiplier m -> BigDecimal.valueOf(base)
+                    .multiply(m.factor().subtract(BigDecimal.ONE))
+                    .setScale(0, RoundingMode.FLOOR)
+                    .longValueExact();
+            case Percent p -> Math.subtractExact(unitsFor(p, amount), base);
+        };
+    }
+
+    private static String describeBonus(RuleSet rules, ChosenAccelerator chosen, BigDecimal amount) {
+        String rate = switch (chosen.accelerator().boost()) {
+            case Multiplier m -> m.factor().stripTrailingZeros().toPlainString() + "x the base rate";
+            case Percent p -> p.percent().stripTrailingZeros().toPlainString() + "% on " + rupees(amount)
+                    + " in place of the base rate";
+        };
+        return "Accelerator " + chosen.accelerator().key() + ", " + rate + ": bonus of "
+                + units(rules.rewardUnit(), chosen.bonus());
     }
 
     private static long baseUnits(Earn earn, BigDecimal amount, BigDecimal cycle) {

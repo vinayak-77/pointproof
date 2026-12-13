@@ -98,8 +98,6 @@ class RuleSetParserTest {
     }
 
     private static RuleSet parseGoldWith(Consumer<ObjectNode> change) {
-        ObjectNode gold = (ObjectNode) MAPPER.readTree(Fixtures.read("demo-bank-gold.json"));
-        change.accept(gold);
-        return Fixtures.parser().parse(MAPPER.writeValueAsString(gold));
+        return Fixtures.parseModified("demo-bank-gold.json", change);
     }
 }

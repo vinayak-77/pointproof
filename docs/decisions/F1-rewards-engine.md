@@ -379,3 +379,69 @@ D1 to D12 record the reward rule schema design (schema v2), agreed in the projec
 - **Trade-off accepted:** explanation text is not user-ready copy.
 - **Revisit if:** F4 (chat) or the proof sheet needs localised steps.
 - **Assumptions to confirm:** the earn key counts as applied for a purchase that meets the minimum but earns 0.
+
+### D29. Condition matching lives on the `Condition` record
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `Condition.matches(Purchase)` is an instance method: each field is checked only when present (empty sets and nulls match everything), `any` needs one leaf, and `not` must not match. Leaves are `Condition`s too, so `any` and `not` reuse the same method; the schema stops nesting deeper than one level (D2, D13).
+- **Why:** The plan's interface puts `matches` on `Condition`. Accelerators, caps (Task 8) and exclusions all call the same method, so the AND/`any`/`not` rules exist in one place, and `ConditionTest` can test it with hand-built conditions without a rule set.
+- **Alternatives considered:**
+  1. A separate `ConditionMatcher` class. Not chosen: a class with one static method and no state, which splits the data from its only behaviour and adds a file for reviewers to find.
+  2. Private matching inside `RewardsEngine`. Not chosen: `ConditionTest` could then only test matching through full evaluations, so a matching bug and an earn bug would look the same.
+- **Trade-off accepted:** the record has behaviour, not only data.
+- **Revisit if:** matching needs context the purchase does not carry (for example a merchant catalogue lookup), which would justify a separate matcher.
+- **Assumptions to confirm:** none.
+
+### D30. A null purchase field never matches a non-empty condition field
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** In `matches`, a purchase whose `category`, `merchantNorm` or `channel` is null fails any condition that lists values for that field, and passes when the condition leaves it empty.
+- **Why:** The condition's sets are immutable (`Set.copyOf`), and `contains(null)` on them throws `NullPointerException`. A statement line whose merchant is not yet in the catalogue (F2) has no `merchantNorm`, so without the guard every purchase at an unknown merchant would crash evaluation on any card with a merchant accelerator.
+- **Alternatives considered:**
+  1. Make `Purchase` reject null fields. Not chosen: an unknown merchant is normal in F2 and must still earn the base rate; rejecting it would stop evaluation entirely.
+  2. Map a null merchant to a placeholder such as `unknown`. Not chosen: it is a made-up key that a rule set could accidentally name.
+- **Trade-off accepted:** an unknown merchant never gets a merchant accelerator, even if the bank would pay one; it shows as base rate until the merchant is categorised.
+- **Revisit if:** F2 decides how unknown merchants are represented.
+- **Assumptions to confirm:** a null `merchantNorm` means "unknown merchant" and should earn as if no merchant rule matched. There is no dedicated test yet, because the task fixes the test count at 16; Task 10's property tests can cover it.
+
+### D31. The accelerator with the largest bonus in units wins; ties go to the first in list order
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** For each matching accelerator the engine computes its bonus in units (multiplier: `floor(base × (factor − 1))`; percent: `floor(amount × percent) − base`), ignores bonuses ≤ 0, and keeps the largest. A later accelerator replaces the current choice only with a strictly larger bonus, so on a tie the first in list order wins. Sums use `Math.addExact` and `Math.subtractExact`.
+- **Why:** It follows D3 and the plan. Comparing the computed bonus, not the factor, makes a multiplier and a percent accelerator comparable on the same purchase, and list order is what the reviewer sees in the rule set.
+- **Alternatives considered:**
+  1. Compare by factor or percent. Not chosen: a 5x multiplier and a 10% rate cannot be compared without the purchase amount and base rate, and on a points card a percent accelerator is not even allowed.
+  2. On a tie, pick the last or the one with the most cap headroom. Not chosen: headroom belongs to Task 8 and would make the choice depend on state. The tie case is rare and "first in list" can be checked by eye.
+- **Trade-off accepted:** with caps in Task 8, the largest bonus before capping may lose to a smaller uncapped one after capping; the plan picks before caps, as D3 does.
+- **Revisit if:** Task 8 shows cases where choosing before caps underpays a real card.
+- **Assumptions to confirm:** none.
+
+### D32. An earn-excluded purchase returns its zero value per redemption and the input state unchanged
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** When an exclusion removes a purchase from earn, the result has `earned` 0, `appliedRuleKeys` with just the exclusion key, one zero step with text "Excluded from earn by rule no-fuel, so nothing is earned", `valueByRedemption` listing every redemption at 0.00 (or `cashback` 0.00), and `newState` that is the same object as the input state. Exclusions that remove spend only from milestones are skipped here.
+- **Why:** The plan requires no change to caps or cycle spend. Listing each redemption at 0.00 keeps the result's shape the same for every purchase, so the best-card comparison can read `valueByRedemption` without checking whether it is empty.
+- **Alternatives considered:**
+  1. An empty `valueByRedemption`. Not chosen: callers ranking cards by value would need a special case for missing keys.
+  2. Copy the state into a new `PeriodState`. Not chosen: equal either way, and returning the input makes "nothing changed" obvious.
+- **Trade-off accepted:** milestone counters are not updated here yet; Task 9 adds them, still counting earn-excluded spend that milestones allow.
+- **Revisit if:** Task 9 needs a different path for excluded spend.
+- **Assumptions to confirm:** none.
+
+### D33. Tests vary a rule set by editing the fixture's JSON tree and running it through the parser
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `Fixtures.parseModified(fileName, Consumer<ObjectNode>)` reads a fixture into a Jackson tree, applies the change and calls `RuleSetParser.parse`. `highestFactorWins` and `exclusionBeatsAccelerator` use it, and `RuleSetParserTest` now uses it in place of its own copy.
+- **Why:** The modified rule set still goes through schema validation and the cross-field checks, so a test cannot rely on a rule set the product would reject. The change is one line in the test, next to the assertion it affects.
+- **Alternatives considered:**
+  1. Build `RuleSet` records by hand. Not chosen: about 15 constructor arguments per test, and it skips the parser's checks (D23).
+  2. More fixture files (for example `demo-bank-gold-with-3x.json`). Not chosen: D10 already notes the cost of keeping fixtures in step, and a file per test variant hides the change from the reader.
+  3. String replacement on the JSON text. Not chosen: it breaks silently when whitespace or key order in the fixture changes.
+- **Trade-off accepted:** tests depend on the fixture's array order (for example `exclusions[0]` is `no-fuel`).
+- **Revisit if:** fixture order changes often; then select by key instead of index.
+- **Assumptions to confirm:** none.
