@@ -1,0 +1,179 @@
+# F2 Card knowledge pipeline: decisions
+
+D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plans/2026-12-13-f2-card-knowledge-pipeline.md), written on 2026-12-13. Tasks 1 to 12 append their own entries from D14.
+
+## Conventions followed
+
+- Transactional outbox, Redis Streams with consumer groups, `idempotency_key` per job, 5 attempts then dead letter: from the design doc ("APIs and async jobs").
+- `core-api` owns all tables; `ai-service` talks only to `/internal/**`: CLAUDE.md "Architecture rules".
+- Validation reuses the F1 `RuleSetParser`, so Java stays the single place that decides whether a rule set is valid.
+- Fictional "Demo Bank" fixtures only: CLAUDE.md "Do not invent card rules from memory".
+
+### D1. The rule review screen is a Next.js admin page, built in F2
+
+- **Area:** frontend
+- **Decided by:** Vinayak, 2026-12-13 (decision card in the project thread)
+- **Decision:** F2 starts `web/` with the admin screens only: card registry, draft review with highlighted quotes, golden examples, failed jobs. The user-facing app joins the same project in F3.
+- **Why:** reviewing a rule next to its source sentence is the core of the "nothing invented" promise, and it is the screen that shows that promise best in a demo. Building it in the real web stack means F3 extends it instead of replacing it.
+- **Alternatives considered:**
+  1. Review in Git (drafts as JSON files in pull requests, no UI). Not chosen: quickest, but there is nothing to show, and highlighting a quote in the source has to be done by hand.
+  2. A server-rendered page inside `core-api` (Thymeleaf). Not chosen: it is thrown away when `web/` arrives in F3, and it puts UI work in the Java service.
+- **Trade-off accepted:** F2 takes on a Next.js setup and the UI review gate earlier than planned.
+- **Revisit if:** F2 runs late; the draft page is the only screen that must exist.
+- **Assumptions to confirm:** none.
+
+### D2. Extraction returns a wrapper: the rule set, a citation per rule, and what the document leaves out
+
+- **Area:** AI, schema
+- **Decided by:** Claude (for review)
+- **Decision:** The model returns `ExtractionResult { rule_set, citations: [{rule_key, quote}], not_stated: [{topic, note}] }`. Quotes are stored in `rule_source`, not inside the rule set.
+- **Why:** schema v2 has no per-rule quote field (only `not_modelled` carries quotes), and the stored rule set should stay the clean engine contract. "Unknown" values cannot be written inside a schema-valid rule set either, so they go in `not_stated`, where the reviewer sees them.
+- **Alternatives considered:**
+  1. Add an optional `quote` to every rule object in the schema. Not chosen: it changes the engine contract (`schema_version` 3) for data the engine never reads, and the parser would have to carry text it ignores.
+  2. Ask for quotes in a second call after extraction. Not chosen: twice the cost, and the second call can quote text that supports a different value than the first call extracted.
+- **Trade-off accepted:** two shapes to keep in step (the stored rule set and the extraction wrapper); the generated Pydantic model and a CI drift check keep them aligned.
+- **Revisit if:** a later feature needs quotes inside the stored rule set.
+- **Assumptions to confirm:** none.
+
+### D3. Registered URLs live in `card_source`; `source_document` is one row per fetched version
+
+- **Area:** database
+- **Decided by:** Claude (for review)
+- **Decision:** Add a `card_source` table for the URLs an admin registers. `source_document` keeps the design doc's meaning: one row each time a URL's content changes.
+- **Why:** the change check compares a new hash with the latest document *for the same URL*, and a refresh must know which URLs to fetch even before anything has been fetched. Both are simple with a URL table.
+- **Alternatives considered:**
+  1. Only `source_document`, with a row per fetch even when unchanged. Not chosen: thousands of identical rows over months, and "which URLs does this card have" becomes a `DISTINCT` query.
+  2. URLs as a JSON array on `card`. Not chosen: no foreign key from documents, and removing a URL loses its history.
+- **Trade-off accepted:** one more table than the design doc lists; the design doc is updated in Task 12.
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D4. One fetch job per URL, and core-api queues the extract job when the last fetch of a refresh finishes
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** A `refresh` row groups the fetch jobs of one refresh. When a fetch job reaches a final state, core-api locks the refresh row and, if no fetch is still pending and something changed, queues one `terms.extract` job (fan-out, then fan-in).
+- **Why:** the roadmap asks for one fetch job per URL so one slow or failing page does not block the others, but extraction needs all of a card's documents at once. Locking the refresh row makes "last one out queues the extract" safe when two callbacks finish at the same moment.
+- **Alternatives considered:**
+  1. One `terms.refresh` job per card that fetches every URL and extracts in sequence. Not chosen: simpler, but one failing URL retries the whole card, and it hides the fan-in problem that is a good interview story.
+  2. The worker decides when to extract by counting finished fetches in Redis. Not chosen: job state would live in two places, and Redis is not durable in this design.
+- **Trade-off accepted:** a `refresh` table and a locking query to get right (tested with concurrent callbacks).
+- **Revisit if:** cards with many URLs make the lock contended (not expected: at most 5 URLs per card).
+- **Assumptions to confirm:** none.
+
+### D5. Until F3, admin access is a static token in core-api and Basic auth on the admin pages
+
+- **Area:** security
+- **Decided by:** Claude (for review)
+- **Decision:** `/admin/**` requires `ADMIN_API_TOKEN`; `/internal/**` requires `SERVICE_TOKEN`; both as bearer tokens compared in constant time. The Next.js admin pages sit behind HTTP Basic auth and call core-api only from the server, so the token never reaches the browser. The admin pages run locally only until F3.
+- **Why:** F2 needs an admin role before accounts exist (F3). A token is the smallest thing that is still real access control, and Spring Security set up now is what F3 extends with signed-in users.
+- **Alternatives considered:**
+  1. Build sign-in now. Not chosen: it is F3's whole scope and would delay the pipeline by about a week.
+  2. No auth, localhost only. Not chosen: one wrong port binding exposes publishing rules, and the internal endpoints need a service token anyway.
+- **Trade-off accepted:** a shared secret instead of named reviewers; the reviewer name is typed in and recorded, not verified, until F3.
+- **Revisit if:** F3 starts (replace the admin token with the admin role).
+- **Assumptions to confirm:** none.
+
+### D6. Retries are scheduled by core-api; the worker always acknowledges; Redis reclaim is only for crashed workers
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** After every attempt the worker reports success or failure to core-api and then `XACK`s the message. core-api counts attempts, sets the backoff (30 s, 1 min, 2 min, 4 min) and re-queues through the outbox; after 5 attempts the job is `failed` and appears in the dead-letter list. `XAUTOCLAIM` (10 minute idle) only recovers messages from a worker that died mid-job. The outbox relay uses `FOR UPDATE SKIP LOCKED`.
+- **Why:** the attempt count and backoff then live in one durable place (the `job` row), visible in the admin page, and Redis stays a simple delivery pipe.
+- **Alternatives considered:**
+  1. Leave failed messages unacknowledged and let `XAUTOCLAIM` retry them, counting deliveries in Redis. Not chosen: backoff is awkward in Redis Streams, and the count is lost if Redis restarts.
+  2. A dead-letter stream in Redis as the source of truth. Not chosen: the admin page would read Redis for job state while everything else reads Postgres.
+- **Trade-off accepted:** a retry waits for the scheduler tick (up to 5 s late).
+- **Revisit if:** job volume grows enough that the 5 s scheduler matters (not expected in this project).
+- **Assumptions to confirm:** none.
+
+### D7. A person approves every rule, and every review action is recorded
+
+- **Area:** backend, database
+- **Decided by:** Claude (for review)
+- **Decision:** Every rule key in a draft gets a `new_rule` review item, plus issue items from validation. Publishing needs every item closed. Approvals, rejections, edits (with before and after JSON) and publishes go into an append-only `review_event` table.
+- **Why:** the roadmap says only correct rules are published and edits are recorded. If only flagged rules needed review, a rule with a real quote but a misread number (5x read as 10x) could be published unseen.
+- **Alternatives considered:**
+  1. Review only flagged rules; approve the rest in bulk. Not chosen: quote checks prove the sentence exists, not that the number was read correctly.
+  2. Keep only the latest decision on `review_item`, with no event table. Not chosen: an edit would overwrite what the model originally extracted, which the eval and the challenge log need.
+- **Trade-off accepted:** about 10 to 20 clicks per card; fine for 5 to 20 cards.
+- **Revisit if:** the catalogue grows past about 50 cards; then add "approve all unflagged" once the eval shows high precision.
+- **Assumptions to confirm:** none.
+
+### D8. Politeness and robots rules are enforced in the fetcher with Redis and the standard library
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** A descriptive user agent with a link to the repo; `robots.txt` parsed with `urllib.robotparser` and cached per domain for 24 h; a Redis `SET NX PX 5000` key per domain so all workers together make at most one request per domain every 5 seconds; redirects only to `https` on the same registrable domain.
+- **Why:** the roadmap requires robots rules and 5 seconds between requests per domain, and the limit must hold across several worker processes, which an in-process timer cannot do.
+- **Alternatives considered:**
+  1. A per-process `asyncio` rate limiter. Not chosen: two workers would double the rate.
+  2. A crawling framework (Scrapy). Not chosen: far more than fetching at most a few dozen URLs, and it does not fit the job queue.
+- **Trade-off accepted:** refreshing many cards of one bank takes 5 seconds per URL.
+- **Revisit if:** a bank asks for a different crawl rate (honour `Crawl-delay` if a bank sets it).
+- **Assumptions to confirm:** none.
+
+### D9. No chunk embeddings in F2
+
+- **Area:** AI, database
+- **Decided by:** Claude (for review)
+- **Decision:** F2 stores the normalised text per document but does not create `term_chunk` rows or embeddings. Extraction sends the whole normalised text.
+- **Why:** nothing reads embeddings until the chat feature, and the documents for one card fit in one request. Building the embedding pipeline now would be untested by any user.
+- **Alternatives considered:**
+  1. Chunk and embed now, as the design doc's pipeline step 3 says. Not chosen: unused work, and the right chunk size depends on chat questions not yet written.
+  2. Retrieve only the reward sections for extraction (to cut tokens). Not chosen: a cap or exclusion often sits in a different section from the rate, and missing it is worse than paying for more tokens.
+- **Trade-off accepted:** larger extraction requests (estimated 35K input tokens per card).
+- **Revisit if:** the chat feature starts, or a card's documents exceed about 150K tokens.
+- **Assumptions to confirm:** none.
+
+### D10. Extraction results are cached by documents, prompt version and model
+
+- **Area:** AI
+- **Decided by:** Claude (for review)
+- **Decision:** The extract job's idempotency key is the hash of the card's latest document hashes, so the same documents never queue a second extraction. Inside the job, the result is cached in RustFS under a hash of the documents, the prompt file name and the model, written before calling core-api.
+- **Why:** the roadmap requires "re-running on the same hash makes no LLM call". The RustFS copy also covers the case where Claude answered but the callback to core-api failed: the retry reuses the paid answer.
+- **Alternatives considered:**
+  1. Cache only through the job idempotency key. Not chosen: a retry after a failed callback would pay again.
+  2. Cache in Redis. Not chosen: not durable in this design, and a paid answer should survive a restart.
+- **Trade-off accepted:** changing the prompt or model invalidates the cache on purpose; re-running every card then costs about $1.50.
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D11. Extraction uses Claude Opus 5.5 at effort high, configured in one file
+
+- **Area:** AI
+- **Decided by:** Claude (for review)
+- **Decision:** `ai-service/models.yaml` maps purpose `extract` to `claude-opus-5-5`, effort `high`, `max_tokens` 32,000, with the price table used for cost logging. Structured output through the SDK's `messages.parse` with the `ExtractionResult` model. Refusals and truncated answers fail the job permanently with the reason.
+- **Why:** CLAUDE.md says to use a stronger model only for one-off rule extraction, and extraction errors cost review time and trust. Estimated about $0.30 per card per run, and nothing when the documents have not changed.
+- **Alternatives considered:**
+  1. Sonnet 5.5 ($2 / $10 per million tokens, about half the cost). Not chosen as the default: there is no eval yet to show it is as accurate. The Task 12 eval can compare it with a one-line change.
+  2. Haiku 5.5 (about 1% of the cost). Not chosen: nested rule sets with conditions and caps are where smaller models make silent mistakes; better suited to merchant categorisation later.
+- **Trade-off accepted:** the highest per-call price of the three, accepted because calls are rare.
+- **Revisit if:** the eval shows Sonnet 5.5 within 2 points of field F1.
+- **Assumptions to confirm:** Vinayak is fine spending about $3 on the first 5 cards.
+
+### D12. The extraction eval runs on pull requests that change extraction, not nightly
+
+- **Area:** AI, infra
+- **Decided by:** Vinayak, 2026-12-13
+- **Decision:** `eval-extraction.yml` runs on pull requests touching the prompt, `models.yaml`, the extraction code or `schema/`, and on manual dispatch. The gate is "overall field F1 no more than 2 points below the latest result on main".
+- **Why:** a real run costs about $1.50 (5 cards with no cache), so the roadmap's nightly run would cost about $45 a month, over the $10 budget, while measuring nothing new when nothing changed.
+- **Alternatives considered:**
+  1. Nightly on main, as the roadmap says. Not chosen: over budget, and the inputs do not change between nights.
+  2. Score recorded outputs only (free). Not chosen: it cannot detect a prompt or model change, which is the point of the eval.
+- **Trade-off accepted:** a bank changing its page is not caught by the eval; the refresh and review flow catches that instead.
+- **Revisit if:** the budget grows, or the radar feature needs scheduled runs.
+- **Assumptions to confirm:** none. Vinayak agreed on 2026-12-13 to drop the nightly run.
+
+### D13. Bank terms are not masked before extraction
+
+- **Area:** AI, security
+- **Decided by:** Claude (for review)
+- **Decision:** No personal-data masking step for bank terms documents.
+- **Why:** they are public pages and PDFs with no customer data. Masking would also change the text the quotes are checked against. CLAUDE.md's masking rule is about user data, which first appears with statements (F5).
+- **Alternatives considered:**
+  1. Run the statement masker on terms too. Not chosen: it would mask bank helpline numbers and addresses, which are not personal data, and break quote checks.
+  2. Reject any document that seems to contain personal data. Not chosen: no public terms page should, so this is a check for a case that does not happen.
+- **Trade-off accepted:** none in practice.
+- **Revisit if:** the pipeline ever reads anything uploaded by a user.
+- **Assumptions to confirm:** none.

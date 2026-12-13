@@ -150,7 +150,7 @@ flowchart LR
 ## F2 Card knowledge pipeline
 
 **Why:** rules can only come from fetched bank documents reviewed by a person. This is the first real AI work and the biggest risk, so it comes early.
-**Status:** Next. **Depends on:** F0, F1. **Estimate:** 2.5 weeks.
+**Status:** Planned ([plan](../superpowers/plans/2026-12-13-f2-card-knowledge-pipeline.md), [prompts](../superpowers/prompts/f2-task-prompts.md)). **Depends on:** F0, F1. **Estimate:** 2.5 weeks.
 
 **Flow (admin):** add a card and its source URLs → a job fetches each document → an unchanged hash stops here → text is normalised and chunked → the LLM extracts a rule set with a verbatim quote per rule → code validates it (schema, quotes, sanity) → the draft enters the review queue → the admin sees each rule beside its highlighted quote and approves, edits or rejects → golden examples run through the engine → the admin publishes → the previous version becomes superseded.
 
