@@ -38,7 +38,7 @@ flowchart LR
   subgraph Stores
     PG[(Postgres + pgvector)]
     RD[(Redis<br/>Streams, limits)]
-    S3[(MinIO<br/>raw documents)]
+    S3[(RustFS<br/>raw documents)]
   end
   subgraph External
     LLM[Claude API]
@@ -67,7 +67,7 @@ The AI service never writes to the database directly. It reads and writes throug
 | Web (Next.js, TypeScript) | UI: wallet, chat, card pages, statement upload, alerts, admin review screens | Business logic |
 | Postgres + pgvector | All durable data, including job status and LLM call log |  |
 | Redis | Job queue (Streams), rate limits, spend counters, short-lived caches | Anything that must survive a restart |
-| MinIO | Raw documents and uploaded statements, behind an S3 API so a cloud bucket can replace it |  |
+| RustFS (compose service `object-store`) | Raw documents and uploaded statements, behind an S3 API so a cloud bucket can replace it. Replaced MinIO, whose image is no longer published (F0 D1). Clients use path-style addressing |  |
 
 ## Data model
 
@@ -78,7 +78,7 @@ Rules are stored as versioned, schema-validated JSON documents, and everything a
 | `app_user` | id, email, display\_name, locale (en; hi after launch), created\_at, deleted\_at | Soft delete, then hard purge after 7 days |
 | `card` | id, issuer, name, network, variant, status (active, discontinued) | One row per product, not per user |
 | `wallet_card` | user\_id, card\_id, nickname, added\_at | No card numbers, ever |
-| `source_document` | id, card\_id, url, kind (html, pdf), sha256, fetched\_at, object\_key | Raw file in MinIO under its hash |
+| `source_document` | id, card\_id, url, kind (html, pdf), sha256, fetched\_at, object\_key | Raw file in RustFS under its hash |
 | `rule_set` | id, card\_id, version, status (draft, in\_review, published, superseded), rules JSONB, schema\_version, created\_from\_job | Unique (card\_id, version); one published per card |
 | `rule_source` | rule\_set\_id, rule\_key, source\_document\_id, quote, char\_start, char\_end | Citation for every rule |
 | `review_item` | id, rule\_set\_id, rule\_key, issue (low\_confidence, quote\_mismatch, changed), status, reviewer, decided\_at | Admin review queue |
@@ -89,33 +89,56 @@ Rules are stored as versioned, schema-validated JSON documents, and everything a
 | `llm_call` | id, job\_id, purpose, model, input\_tokens, output\_tokens, cost\_usd\_micros, latency\_ms, cache\_hit | Feeds the budget guard |
 | `term_chunk` | id, source\_document\_id, section, text, embedding vector | For terms search in chat |
 
-**Rule schema.** `schema/reward-rules.schema.json` is the contract between the services. Java validates it with a JSON Schema library before saving; Python generates Pydantic models from it for structured outputs. Every rule has a `key` that `rule_source` points at. Example for a fictional card:
+**Rule schema.** `schema/reward-rules.schema.json` is the contract between the services. Java validates it with a JSON Schema library before saving; Python generates Pydantic models from it for structured outputs. Every rule has a `key` that `rule_source` points at.
+
+The schema is generic. A bank can only write reward rules about what a card transaction tells it (amount, merchant, category or MCC, date, channel, domestic or international) and about totals over time, and it can only pay out points, cashback, vouchers or benefits. So every card is composed from four building blocks, and a new card is new data, never a new field:
+
+| Block | Answers | Fields |
+| --- | --- | --- |
+| **Condition** (`when`) | Which spends count? | `categories`, `merchants`, `channels`, `international`, `min_amount`; fields are ANDed; one level of `any` and `not` |
+| **Earn** | How much do they earn? | base `earn` (points per amount or percent, rounding, minimum transaction); `accelerators` (a condition plus a multiplier or percent) |
+| **Cap** | Up to what limit? | `limit` in the card's unit, reset `period`, `applies_to` bonus only or total; linked to an accelerator, scoped by its own condition, or global |
+| **Milestone** | What extra for spending a lot? | `spend_threshold` per period or card setup window; reward is a bonus, a voucher or a benefit |
+
+Exclusions reuse the condition block and say whether they remove spend from earn, milestones or both. A clause the blocks cannot express (a portal offer, a lounge rule) is stored in `not_modelled` with its quote, shown as "not calculated" and never computed. A genuinely new mechanic is a planned `schema_version` change. The real-card check behind this design is in [`docs/superpowers/specs/2026-12-13-schema-real-card-check.md`](../superpowers/specs/2026-12-13-schema-real-card-check.md), and the reasoning is in `docs/decisions/F1-rewards-engine.md`.
+
+Example for a fictional card:
 
 ```json
 {
+  "schema_version": 2,
   "card": "demo-bank-gold",
   "version": 3,
   "currency": "INR",
-  "earn": { "key": "base", "points": 4, "per_amount": 150, "rounding": "floor_per_txn" },
-  "multipliers": [
-    { "key": "dining-5x", "categories": ["dining"], "factor": 5, "cap": "dining-cap" }
+  "reward_unit": "points",
+  "earn": { "key": "base", "type": "points_per_amount", "points": 4, "per_amount": 150, "rounding": "floor_per_txn" },
+  "accelerators": [
+    { "key": "dining-5x", "when": { "categories": ["dining"] }, "earn": { "type": "multiplier", "factor": 5 }, "cap": "dining-cap" },
+    { "key": "partner-10x", "when": { "merchants": ["demo-style", "demo-mart"] }, "earn": { "type": "multiplier", "factor": 10 }, "cap": "partner-cap" }
   ],
   "caps": [
-    { "key": "dining-cap", "limit_points": 2500, "period": "statement_cycle", "applies_to": "bonus_only" }
+    { "key": "dining-cap", "limit": 2500, "period": "statement_cycle", "applies_to": "bonus_only" },
+    { "key": "partner-cap", "limit": 3000, "period": "calendar_month", "applies_to": "bonus_only" }
   ],
   "exclusions": [
-    { "key": "no-fuel", "categories": ["fuel", "rent", "wallet_load"] }
+    { "key": "no-fuel", "when": { "categories": ["fuel", "rent", "wallet_load"] } },
+    { "key": "emi-no-milestones", "when": { "categories": ["emi"] }, "excludes_from": ["milestones"] }
   ],
   "milestones": [
-    { "key": "annual-5l", "spend_threshold": 500000, "period": "card_year", "bonus_points": 10000 }
+    { "key": "annual-5l", "spend_threshold": 500000, "period": "card_year", "reward": { "type": "bonus", "amount": 10000 } },
+    { "key": "quarter-1-5l", "spend_threshold": 150000, "period": "calendar_quarter", "reward": { "type": "voucher", "value": 1500, "description": "Demo Travel voucher" } },
+    { "key": "welcome", "spend_threshold": 50000, "period": "card_setup_window", "window_days": 90, "reward": { "type": "benefit", "description": "Demo Lounge membership for one year" } }
   ],
   "redemption": [
     { "key": "cash", "type": "statement_credit", "value_per_point": 0.20 },
-    { "key": "flights", "type": "partner_portal", "value_per_point": 0.50 }
+    { "key": "flights", "type": "partner_portal", "value_per_point": 0.50, "max_share_of_booking": 0.7 }
   ],
-  "fees": { "key": "fee", "annual_fee": 2500, "waiver_spend": 300000 }
+  "fees": { "key": "fees", "annual_fee": 2500, "waiver_spend": 300000 },
+  "points_validity_months": 24
 }
 ```
+
+A cashback card sets `reward_unit` to `cashback`, uses `percent` earn and writes cap limits and bonuses in rupees (see `schema/examples/demo-percent-back.json`).
 
 Money is stored as integer paise in tables and as BigDecimal rupees in the engine. Rule versions are immutable: a correction creates version n+1 and marks n superseded.
 
@@ -125,19 +148,20 @@ The engine is a pure Java library inside `core-api`: no Spring, no database, no 
 
 ```java
 RewardResult evaluate(RuleSet rules, Purchase purchase, PeriodState state);
-// Purchase:   category, merchantNorm, amount (BigDecimal), date, channel (online, offline, upi)
-// PeriodState: points already earned per cap key, spend per milestone period
-// RewardResult: points, rupeeValue per redemption type, appliedRules[], capsHit[], newState, explanation[]
+// Purchase:     category, merchantNorm, amount (BigDecimal), date, channel (online, offline, upi), international
+// PeriodState:  units used per cap key, spend per milestone key, cycle spend, card open date
+// RewardResult: earned units (points, or paise of cashback), value per redemption, appliedRules[],
+//               capsHit[], milestonesReached[], newState, explanation[]
 ```
 
 Evaluation order for one purchase:
 
-1. **Exclusions.** If the category is excluded, return zero with the exclusion rule as the reason.
-2. **Base earn.** points = floor(amount / per\_amount) × points, using the card's rounding rule (per transaction or on the cycle total).
-3. **Multipliers.** Pick the single best matching multiplier (cards rarely stack them); bonus = base × (factor − 1).
-4. **Caps.** Clip the bonus (or total, per `applies_to`) to the cap headroom left in `PeriodState`; record which cap was hit.
-5. **Milestones.** If cumulative spend crosses a threshold in this purchase, add the bonus once.
-6. **Value.** Convert points to rupees for each redemption type; the default shown is the user's chosen redemption, else statement credit.
+1. **Earn exclusions.** If an exclusion that removes spend from earn matches, earn is zero with the exclusion as the reason (milestones may still count it).
+2. **Base earn.** Below the minimum transaction amount, nothing. Otherwise points = floor(amount / per\_amount) × points, or cashback = floor(amount × percent) paise, per transaction or on the cycle total as the card says.
+3. **Accelerators.** Of the accelerators whose condition matches, pick the one with the largest bonus (cards rarely stack them): a multiplier gives base × (factor − 1); a percent gives its own rate minus base.
+4. **Caps.** First the chosen accelerator's linked cap, then every other cap whose condition matches (none means global). Clip the bonus, or the total, to the headroom left in `PeriodState`; record which caps were hit.
+5. **Milestones.** Unless the spend is excluded from milestones, add it to each milestone counter (card setup windows only inside the window). A crossed threshold pays its bonus once, or reports its voucher or benefit.
+6. **Value.** Convert points to rupees for each redemption type; the default shown is the user's chosen redemption, else statement credit. Cashback is already rupees.
 7. **Explain.** Return each step with its rule key, so the caller can attach the source quote.
 
 **Best card for a purchase.** Run `evaluate` once per card in the wallet with that user's current period state, rank by rupee value, and break ties by remaining cap headroom. The response always includes the runner-up and the reason the winner won (for example "Card B hits its dining cap at ₹2,500").
@@ -162,10 +186,10 @@ flowchart LR
 ```
 
 1. **Fetch.** `httpx` with a descriptive user agent, robots rules respected, one request every few seconds per bank. PDFs and HTML both supported.
-2. **Change check.** SHA-256 of the raw bytes. Same hash as the last fetch means no work and no LLM cost. New raw files go to MinIO under their hash.
+2. **Change check.** SHA-256 of the raw bytes. Same hash as the last fetch means no work and no LLM cost. New raw files go to RustFS under their hash.
 3. **Normalise and chunk.** `pdfplumber` for PDFs, `trafilatura` for HTML. Text keeps page and section anchors. Chunks are embedded locally with a small open model (fastembed, CPU) into pgvector for chat search, so embeddings cost nothing.
 4. **Extract.** One structured-output call per card with the relevant sections, using the Pydantic model generated from the rule schema. The prompt requires a verbatim quote for every rule and "unknown" instead of a guess. Results are cached by document hash.
-5. **Validate.** Three checks in code: the JSON matches the schema; every quote appears verbatim in the source text (catches invented rules); sanity rules (a multiplier between 1 and 20, caps positive, no category both excluded and accelerated).
+5. **Validate.** Three checks in code: the JSON matches the schema; every quote appears verbatim in the source text (catches invented rules); sanity rules (a multiplier between 1 and 20, a percent at most 25, caps positive, no category both excluded and accelerated).
 6. **Human review.** Every rule shows its quote highlighted in the source. Failed checks arrive flagged. The reviewer approves, edits or rejects; edits are recorded.
 7. **Golden tests and publish.** Worked examples written from the terms (for the example card above, "₹1,500 at a restaurant earns 200 points") run through the engine before the version is published. The previous version is marked superseded.
 
@@ -202,7 +226,7 @@ The chat agent is a tool-using loop we host ourselves in the AI service (Claude 
 
 Statement processing is parse-first, LLM-last: deterministic parsers handle known layouts, and the model only sees masked text when a parser cannot cope.
 
-1. **Upload.** The web app sends the PDF to core API, which stores it in MinIO with a 24-hour expiry rule and queues a `statement.parse` job. Indian bank statements are usually password-protected; the password is passed in the job payload, held in memory only, and never logged or stored.
+1. **Upload.** The web app sends the PDF to core API, which stores it in RustFS with a 24-hour expiry rule and queues a `statement.parse` job. Indian bank statements are usually password-protected; the password is passed in the job payload, held in memory only, and never logged or stored.
 2. **Extract text.** `pikepdf` decrypts, `pdfplumber` reads tables and text.
 3. **Parse.** One parser per issuer layout (6 issuers at beta) using table positions and regular expressions, producing date, description, amount, debit or credit. Unknown layouts fall back to the LLM on masked text with a strict transaction schema, flagged for the user to confirm.
 4. **Mask.** Before anything leaves the parser: card numbers, the user's name, phone numbers, emails and address lines are replaced with tokens. Masking is unit-tested with fixtures from every supported layout.
@@ -273,7 +297,7 @@ The safest data is data we never hold, so the design avoids card numbers, bank l
 - **Sign-in.** Google sign-in and email one-time codes through Spring Security. Sessions are short-lived JWTs in secure, httpOnly, SameSite cookies with refresh rotation. No passwords stored.
 - **Authorisation.** Every query is scoped by user id in the repository layer; admin endpoints need an admin role. Integration tests check that one user can never read another's data.
 - **Service-to-service.** The AI service calls core API with a shared service token over the private Docker network; internal endpoints are not exposed through the reverse proxy.
-- **Data at rest.** Postgres on an encrypted volume; MinIO bucket private with server-side encryption; backups encrypted before upload.
+- **Data at rest.** Postgres on an encrypted volume; RustFS bucket private with server-side encryption; backups encrypted before upload.
 - **Personal data.** Masking before any LLM call (see Statements); spends hold masked merchant text only; account deletion removes all user rows and objects within 7 days, logged.
 - **Prompt injection.** Bank pages and statements are treated as untrusted content: passed only in tool results, never in system prompts; the agent has no tool that writes data or sends messages; extracted rules must still pass quote checks and human review.
 - **Abuse and cost.** Per-user and per-IP rate limits in Redis on chat and uploads; upload size and page limits; daily chat quota per user.
@@ -306,7 +330,7 @@ Deterministic code gets conventional tests; anything a model does gets an eval w
 | Layer | Tests |
 | --- | --- |
 | Rewards engine | Unit tests for every rule type and cap boundary; property-based invariants (jqwik); golden worked examples per card |
-| Core API | Spring Boot slice tests; Testcontainers for Postgres, Redis and MinIO; authorisation tests across users; OpenAPI contract tests |
+| Core API | Spring Boot slice tests; Testcontainers for Postgres, Redis and RustFS; authorisation tests across users; OpenAPI contract tests |
 | AI service | pytest with recorded model responses (no live calls); masking fixtures per statement layout; parser tests per issuer |
 | Contract | JSON Schema shared by both services; a CI step validates Pydantic models and Java DTOs against it |
 | Web | Playwright smoke tests for sign-in, wallet, chat and upload |
@@ -324,7 +348,7 @@ Evals that call a model run on pull requests that change prompts, the rule schem
 
 One small Linux server runs everything with Docker Compose. It is the cheapest setup that still looks like production, and every part can move to a managed service later without code changes.
 
-- **Server.** One VM with about 4 GB RAM (free-tier or low-cost provider, picked during week 6). Containers: Caddy (reverse proxy, automatic HTTPS), core-api, ai-service, web, Postgres with pgvector, Redis, MinIO.
+- **Server.** One VM with about 4 GB RAM (free-tier or low-cost provider, picked during week 6). Containers: Caddy (reverse proxy, automatic HTTPS), core-api, ai-service, web, Postgres with pgvector, Redis, RustFS.
 - **Images.** Built in GitHub Actions, pushed to GitHub Container Registry, tagged by commit.
 - **CI/CD.** Pull request: build, unit and integration tests, lint, schema contract check, plus evals when prompts change. Merge to main: build images, then deploy over SSH with `docker compose pull && up -d`; Flyway migrations run on core-api start.
 - **Environments.** Local (Docker Compose on the Mac) and production. A staging stack on the same VM is optional if memory allows.

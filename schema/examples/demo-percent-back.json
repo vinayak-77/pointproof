@@ -1,0 +1,32 @@
+{
+  "schema_version": 2,
+  "card": "demo-percent-back",
+  "version": 1,
+  "currency": "INR",
+  "reward_unit": "cashback",
+  "earn": { "key": "base", "type": "percent", "percent": 1, "rounding": "floor_per_txn", "min_txn_amount": 100 },
+  "accelerators": [
+    {
+      "key": "everyday-10pct",
+      "when": { "categories": ["dining", "food_delivery", "groceries"], "not": { "merchants": ["demo-mart"] } },
+      "earn": { "type": "percent", "percent": 10 },
+      "cap": "everyday-cap"
+    }
+  ],
+  "caps": [
+    { "key": "everyday-cap", "limit": 1000, "period": "calendar_month", "applies_to": "bonus_only" },
+    { "key": "insurance-cap", "when": { "categories": ["insurance"] }, "limit": 200, "period": "calendar_month", "applies_to": "total" }
+  ],
+  "exclusions": [
+    { "key": "no-fuel-rent", "when": { "categories": ["fuel", "rent", "wallet_load"] } },
+    { "key": "no-international", "when": { "international": true }, "excludes_from": ["earn"] }
+  ],
+  "milestones": [
+    { "key": "quarter-1l", "spend_threshold": 100000, "period": "calendar_quarter", "reward": { "type": "voucher", "value": 1000, "description": "Demo Shop voucher" } },
+    { "key": "annual-3l", "spend_threshold": 300000, "period": "card_year", "reward": { "type": "bonus", "amount": 500 } }
+  ],
+  "fees": { "key": "fees", "annual_fee": 999, "waiver_spend": 200000 },
+  "not_modelled": [
+    { "key": "portal-offer", "quote": "Extra cashback on the Demo Bank offers portal, as listed there each month.", "reason": "Portal offers change monthly and are out of scope." }
+  ]
+}

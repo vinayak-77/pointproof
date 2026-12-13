@@ -1,0 +1,8 @@
+.env
+**/build/
+.gradle/
+.venv/
+__pycache__/
+.idea/
+.DS_Store
+.jqwik-database

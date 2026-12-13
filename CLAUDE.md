@@ -13,11 +13,13 @@ core-api/     Java 21, Spring Boot, Gradle. Modules: engine (pure Java), app (Sp
 ai-service/   Python 3.12, FastAPI, uv. Chat agent, terms extraction, statement parsing, change summaries.
 web/          Next.js + TypeScript (added in week 4).
 schema/       Shared JSON Schema for reward rules. Single source of truth for both services.
-infra/        docker-compose.yml for Postgres (pgvector), Redis, MinIO.
+infra/        docker-compose.yml for Postgres (pgvector), Redis, RustFS (S3-compatible object store).
 evals/        Eval datasets and runners (extraction, chat, categorisation, change detection).
 docs/plan/    Roadmap: features, stories, acceptance criteria.
 docs/superpowers/  Scope specs and detailed per-feature task plans.
 docs/decisions/    Decision log per feature (see the decision-log skill).
+docs/challenges/   Problems hit per feature and how they were solved (see docs/challenges/README.md).
+docs/explainers/   How each feature works: flows, code and worked examples (see docs/explainers/README.md).
 .claude/skills/    Project skills: pointproof-ui, decision-log.
 ```
 
@@ -60,10 +62,21 @@ docs/decisions/    Decision log per feature (see the decision-log skill).
 - Log every decision in `docs/decisions/F<N>-<feature>.md`. Each entry gives the reason, at least two alternatives considered, and why each was not chosen.
 - List the decisions in the PR body and in the report when a task is done. Put open assumptions at the top of that report so Vinayak can answer them.
 
+## Challenges log (mandatory for every task)
+
+- Record every real problem hit during a task in `docs/challenges/F<N>-<feature>.md`, using the format in `docs/challenges/README.md`: problem with evidence, why it was hard, what was tried (including what failed), resolution with links to decisions, and the lesson.
+- A challenge is something that did not go to plan: a broken tool or image, a confusing failure, real data that did not fit, conflicting sources, a hard trade-off. If a task had none, say "No challenges" in the report. Never invent one.
+- List new challenge entries (one line each) in the task report and the PR body, next to the decisions.
+
+## Explainer (mandatory for every feature)
+
+- When the last task of a roadmap feature is done, write `docs/explainers/F<N>-<feature>.md` following `docs/explainers/README.md`: related tasks bundled together, a Mermaid flow per bundle, real code excerpts, at least one worked example from the tests, how it is tested, and interview questions.
+- Write it from the merged code, link the decision and challenge entries it relies on, and include it in the feature's final PR. If a later task changes the feature, update the explainer in that PR.
+
 ## Commands (fill in as the project grows)
 
 ```
-docker compose -f infra/docker-compose.yml up -d   # Postgres, Redis, MinIO
+docker compose -f infra/docker-compose.yml up -d   # Postgres, Redis, RustFS
 cd core-api && ./gradlew test                      # Java tests
 cd ai-service && uv run pytest                     # Python tests
 ```

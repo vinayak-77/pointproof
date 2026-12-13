@@ -31,7 +31,7 @@ Everything below ships in the first public launch. Later releases come from user
 | Area | Feature |
 | --- | --- |
 | Card data | Knowledge pipeline: fetch public T&Cs, extract reward rules into a typed schema, human review queue, versioned rules store |
-| Card data | Rewards engine: base rate, category multipliers, caps, exclusions (fuel, rent, wallet loads), milestones |
+| Card data | Rewards engine: base rate, category and merchant accelerators, caps, exclusions (fuel, rent, wallet loads), milestones |
 | Assistant | Chat assistant with tools (my cards, calculate reward, search terms) and cited answers |
 | Assistant | New card advisor using the user's own spending |
 | Assistant | Keep, downgrade or cancel verdict before each renewal fee |

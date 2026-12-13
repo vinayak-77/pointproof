@@ -1,0 +1,388 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PointProof reward rule set",
+  "description": "The reward rules of one credit card version, composed from four generic building blocks: condition (when), earn (base earn and accelerators), cap and milestone. A new card is new data, never a new field. A clause the blocks cannot express goes in not_modelled and is never calculated. A new kind of block is a planned schema_version change.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "card", "version", "currency", "reward_unit", "earn"],
+  "properties": {
+    "schema_version": {
+      "description": "Version of this schema. Bumped only when a new kind of building block is added.",
+      "const": 2
+    },
+    "card": {
+      "description": "Catalogue key of the card product, for example demo-bank-gold.",
+      "$ref": "#/$defs/key"
+    },
+    "version": {
+      "description": "Rule set version for this card. A new extraction creates a new version; an old version is never edited.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "currency": {
+      "const": "INR"
+    },
+    "reward_unit": {
+      "description": "What the card pays. points: whole points. cashback: rupees; cap limits and bonus amounts are then written in rupees.",
+      "enum": ["points", "cashback"]
+    },
+    "earn": {
+      "description": "Base earn rate for every purchase that is not excluded from earn.",
+      "oneOf": [
+        { "$ref": "#/$defs/earn_points_per_amount" },
+        { "$ref": "#/$defs/earn_percent" }
+      ]
+    },
+    "accelerators": {
+      "description": "Better rates for purchases that match a condition. When several match, only the one with the largest bonus applies (ties: first in the list).",
+      "type": "array",
+      "items": { "$ref": "#/$defs/accelerator" }
+    },
+    "caps": {
+      "description": "Limits per reset period, in the card's reward unit (points, or rupees of cashback). Cap scope: a cap named by an accelerator's cap applies only when that accelerator is the one chosen, and must not have its own when. Any other cap applies to every earning purchase its when matches; with no when it is global. (That a linked cap has no when is checked by the parser, because JSON Schema cannot compare keys across the document.)",
+      "type": "array",
+      "items": { "$ref": "#/$defs/cap" }
+    },
+    "exclusions": {
+      "description": "Purchases removed from earn, from milestones, or from both.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/exclusion" }
+    },
+    "milestones": {
+      "description": "Spend over a period that unlocks a bonus, a voucher or a benefit.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/milestone" }
+    },
+    "redemption": {
+      "description": "Ways to redeem points. Required when reward_unit is points.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/redemption_option" }
+    },
+    "fees": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "annual_fee", "waiver_spend"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "annual_fee": {
+          "description": "Annual fee in rupees, before tax.",
+          "type": "number",
+          "minimum": 0
+        },
+        "waiver_spend": {
+          "description": "Spend in a card year, in rupees, that waives the next annual fee; null when there is no waiver.",
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "points_validity_months": {
+      "description": "How long points stay valid. Stored for expiry reminders; the engine ignores it.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "not_modelled": {
+      "description": "Clauses the building blocks cannot express. Kept with their quote, shown as not calculated, and never computed.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "quote", "reason"],
+        "properties": {
+          "key": { "$ref": "#/$defs/key" },
+          "quote": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": { "reward_unit": { "const": "points" } },
+    "required": ["reward_unit"]
+  },
+  "then": {
+    "required": ["redemption"]
+  },
+  "$defs": {
+    "key": {
+      "description": "Stable identifier of a rule, card or merchant: lower-case letters, digits and hyphens.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "rounding": {
+      "description": "floor_per_txn: fractional rewards are floored on each purchase. floor_on_cycle_total: they are floored once on the statement cycle total.",
+      "enum": ["floor_per_txn", "floor_on_cycle_total"]
+    },
+    "reset_period": {
+      "description": "When a cap or milestone counter starts again. The caller resets state at each boundary.",
+      "enum": ["statement_cycle", "calendar_month", "calendar_quarter", "card_year"]
+    },
+    "category": {
+      "enum": [
+        "dining", "food_delivery", "groceries", "online_shopping", "shopping", "travel", "flights", "hotels",
+        "fuel", "rent", "property_management", "wallet_load", "money_transfer", "utilities", "government",
+        "tolls", "insurance", "education", "healthcare", "charity", "jewellery", "gambling",
+        "business_services", "emi", "entertainment", "other"
+      ]
+    },
+    "condition_categories": {
+      "description": "Matches when the purchase category is one of these.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/category" }
+    },
+    "condition_merchants": {
+      "description": "Matches when the normalised merchant key (from the merchant catalogue) is one of these, compared exactly.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/key" }
+    },
+    "condition_channels": {
+      "description": "Matches when the purchase channel is one of these.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["online", "offline", "upi"] }
+    },
+    "condition_international": {
+      "description": "true matches international purchases only; false matches domestic purchases only.",
+      "type": "boolean"
+    },
+    "condition_min_amount": {
+      "description": "Matches when the purchase amount in rupees is at least this.",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "condition_leaf": {
+      "description": "A condition without any or not, used inside any and not. Every field present must match (AND). Leaves cannot nest.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "categories": { "$ref": "#/$defs/condition_categories" },
+        "merchants": { "$ref": "#/$defs/condition_merchants" },
+        "channels": { "$ref": "#/$defs/condition_channels" },
+        "international": { "$ref": "#/$defs/condition_international" },
+        "min_amount": { "$ref": "#/$defs/condition_min_amount" }
+      }
+    },
+    "condition": {
+      "description": "Which purchases a rule applies to. Every field present must match (AND); if any is present, at least one of its leaves must match; if not is present, it must not match. Merchants are normalised merchant keys from the merchant catalogue (F2), compared exactly. Nesting is one level only: the leaves of any and not cannot contain any or not.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "categories": { "$ref": "#/$defs/condition_categories" },
+        "merchants": { "$ref": "#/$defs/condition_merchants" },
+        "channels": { "$ref": "#/$defs/condition_channels" },
+        "international": { "$ref": "#/$defs/condition_international" },
+        "min_amount": { "$ref": "#/$defs/condition_min_amount" },
+        "any": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/condition_leaf" }
+        },
+        "not": { "$ref": "#/$defs/condition_leaf" }
+      }
+    },
+    "min_txn_amount": {
+      "description": "Purchases below this amount in rupees earn nothing (base, accelerators and caps) but still count towards milestones.",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "earn_points_per_amount": {
+      "description": "points for every per_amount rupees spent.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "type", "points", "per_amount", "rounding"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "type": { "const": "points_per_amount" },
+        "points": { "type": "integer", "minimum": 1 },
+        "per_amount": { "type": "number", "exclusiveMinimum": 0 },
+        "rounding": { "$ref": "#/$defs/rounding" },
+        "min_txn_amount": { "$ref": "#/$defs/min_txn_amount" }
+      }
+    },
+    "earn_percent": {
+      "description": "percent of the purchase amount.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "type", "percent", "rounding"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "type": { "const": "percent" },
+        "percent": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+        "rounding": { "$ref": "#/$defs/rounding" },
+        "min_txn_amount": { "$ref": "#/$defs/min_txn_amount" }
+      }
+    },
+    "accelerator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "when", "earn"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "when": { "$ref": "#/$defs/condition" },
+        "earn": {
+          "oneOf": [
+            {
+              "description": "factor times the base earn.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "factor"],
+              "properties": {
+                "type": { "const": "multiplier" },
+                "factor": { "type": "number", "exclusiveMinimum": 0 }
+              }
+            },
+            {
+              "description": "percent of the purchase amount, in place of the base rate.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "percent"],
+              "properties": {
+                "type": { "const": "percent" },
+                "percent": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }
+              }
+            }
+          ]
+        },
+        "cap": {
+          "description": "Key of the cap linked to this accelerator; see caps for the scope rule.",
+          "$ref": "#/$defs/key"
+        }
+      }
+    },
+    "cap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "limit", "period", "applies_to"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "limit": {
+          "description": "In the card's reward unit: points, or rupees of cashback.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "period": { "$ref": "#/$defs/reset_period" },
+        "applies_to": {
+          "description": "bonus_only: only the part above the base rate is capped, so the base rate continues after the cap is full. total: everything the purchase earns is capped.",
+          "enum": ["bonus_only", "total"]
+        },
+        "when": { "$ref": "#/$defs/condition" }
+      }
+    },
+    "exclusion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "when"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "when": { "$ref": "#/$defs/condition" },
+        "excludes_from": {
+          "description": "What matching purchases are removed from. Absent means both earn and milestones.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["earn", "milestones"] }
+        }
+      }
+    },
+    "milestone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "spend_threshold", "period", "reward"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "spend_threshold": {
+          "description": "Spend in rupees within the period that reaches the milestone.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "period": {
+          "description": "A reset period, or card_setup_window: the first window_days days from the card open date, end exclusive.",
+          "anyOf": [
+            { "$ref": "#/$defs/reset_period" },
+            { "const": "card_setup_window" }
+          ]
+        },
+        "window_days": {
+          "description": "Length of the card setup window. Required when period is card_setup_window, and allowed only then.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "reward": { "$ref": "#/$defs/reward" }
+      },
+      "if": {
+        "properties": { "period": { "const": "card_setup_window" } },
+        "required": ["period"]
+      },
+      "then": {
+        "required": ["window_days"]
+      },
+      "else": {
+        "not": { "required": ["window_days"] }
+      }
+    },
+    "reward": {
+      "oneOf": [
+        {
+          "description": "Extra points, or rupees of cashback, in the card's reward unit.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "amount"],
+          "properties": {
+            "type": { "const": "bonus" },
+            "amount": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        {
+          "description": "A voucher with a stated rupee value.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "value", "description"],
+          "properties": {
+            "type": { "const": "voucher" },
+            "value": { "type": "number", "exclusiveMinimum": 0 },
+            "description": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "description": "A benefit with no stated rupee value, such as a membership.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "description"],
+          "properties": {
+            "type": { "const": "benefit" },
+            "description": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "redemption_option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "type", "value_per_point"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "type": { "enum": ["statement_credit", "partner_portal", "air_miles", "vouchers", "cashback"] },
+        "value_per_point": {
+          "description": "Rupee value of one point through this option.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_points_per_month": { "type": "integer", "minimum": 1 },
+        "max_share_of_booking": {
+          "description": "Largest share of a booking that points may pay, from 0 (exclusive) to 1.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}
