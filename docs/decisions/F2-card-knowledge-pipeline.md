@@ -135,29 +135,29 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Alternatives considered:**
   1. Cache only through the job idempotency key. Not chosen: a retry after a failed callback would pay again.
   2. Cache in Redis. Not chosen: not durable in this design, and a paid answer should survive a restart.
-- **Trade-off accepted:** changing the prompt or model invalidates the cache on purpose; re-running every card then costs about $1.50.
+- **Trade-off accepted:** changing the prompt or model invalidates the cache on purpose; re-running 10 cards then costs about $1.50.
 - **Revisit if:** never likely.
 - **Assumptions to confirm:** none.
 
-### D11. Extraction uses Claude Opus 5.5 at effort high, configured in one file
+### D11. Extraction uses Claude Sonnet 5.5 at effort high, within a hard $5 extraction budget
 
 - **Area:** AI
-- **Decided by:** Claude (for review)
-- **Decision:** `ai-service/models.yaml` maps purpose `extract` to `claude-opus-5-5`, effort `high`, `max_tokens` 32,000, with the price table used for cost logging. Structured output through the SDK's `messages.parse` with the `ExtractionResult` model. Refusals and truncated answers fail the job permanently with the reason.
-- **Why:** CLAUDE.md says to use a stronger model only for one-off rule extraction, and extraction errors cost review time and trust. Estimated about $0.30 per card per run, and nothing when the documents have not changed.
+- **Decided by:** Vinayak, 2026-12-13 (budget: at most $5 for extracting the first 5 to 10 cards); model chosen to fit it
+- **Decision:** `ai-service/models.yaml` maps purpose `extract` to `claude-sonnet-5-5`, effort `high`, `max_tokens` 32,000, with the price table used for cost logging. Structured output through the SDK's `messages.parse` with the `ExtractionResult` model. Refusals and truncated answers fail the job permanently with the reason. The worker and the eval runner refuse a call when the logged extraction total plus the call's worst case would pass `LLM_EXTRACT_BUDGET_USD` (5), and the Anthropic account uses prepaid credit with auto-reload off.
+- **Why:** about $0.15 per card per run, so 10 cards (about $1.50) plus a couple of eval runs stay under $5. Two independent stops mean a bug in our cost log still cannot overspend.
 - **Alternatives considered:**
-  1. Sonnet 5.5 ($2 / $10 per million tokens, about half the cost). Not chosen as the default: there is no eval yet to show it is as accurate. The Task 12 eval can compare it with a one-line change.
-  2. Haiku 5.5 (about 1% of the cost). Not chosen: nested rule sets with conditions and caps are where smaller models make silent mistakes; better suited to merchant categorisation later.
-- **Trade-off accepted:** the highest per-call price of the three, accepted because calls are rare.
-- **Revisit if:** the eval shows Sonnet 5.5 within 2 points of field F1.
-- **Assumptions to confirm:** Vinayak is fine spending about $3 on the first 5 cards.
+  1. Opus 5.5 ($4 / $20 per million tokens, about $0.30 per card), as first proposed under CLAUDE.md's "stronger model for extraction". Not chosen: 10 cards plus eval runs would come close to or pass $5.
+  2. Haiku 5.5 (about 1 cent per card). Not chosen as the default: nested rule sets with conditions and caps are where smaller models make silent mistakes. The eval can test it with a one-line change, and it is the fallback if Sonnet results run the budget low.
+- **Trade-off accepted:** possibly a few more corrections at review than with Opus.
+- **Revisit if:** the eval shows poor field accuracy, or Vinayak raises the extraction budget.
+- **Assumptions to confirm:** none.
 
 ### D12. The extraction eval runs on pull requests that change extraction, not nightly
 
 - **Area:** AI, infra
 - **Decided by:** Vinayak, 2026-12-13
 - **Decision:** `eval-extraction.yml` runs on pull requests touching the prompt, `models.yaml`, the extraction code or `schema/`, and on manual dispatch. The gate is "overall field F1 no more than 2 points below the latest result on main".
-- **Why:** a real run costs about $1.50 (5 cards with no cache), so the roadmap's nightly run would cost about $45 a month, over the $10 budget, while measuring nothing new when nothing changed.
+- **Why:** a real run costs about $1.50 (10 cards with no cache), so the roadmap's nightly run would cost about $45 a month, far over budget, while measuring nothing new when nothing changed.
 - **Alternatives considered:**
   1. Nightly on main, as the roadmap says. Not chosen: over budget, and the inputs do not change between nights.
   2. Score recorded outputs only (free). Not chosen: it cannot detect a prompt or model change, which is the point of the eval.

@@ -157,16 +157,16 @@ Read first, and follow them: CLAUDE.md (especially "The one rule that matters mo
 Goal:
 1. scripts/generate_rule_model.sh: datamodel-code-generator turns the JSON Schema into app/extraction/rule_set_model.py (Pydantic v2), committed. Add a CI step that fails if regenerating changes it.
 2. app/extraction/result.py: ExtractionResult {rule_set, citations [{rule_key, quote}], not_stated [{topic, note}]} exactly as in the plan.
-3. models.yaml (extract: claude-opus-5-5, effort high, max_tokens 32000, plus the price table), prompts/extract_rules.v1.md (system prompt), app/extraction/prompt.py. Document text ONLY in the user message inside <document url sha256 kind> tags, never in the system prompt.
-4. app/extraction/llm.py: messages.parse with output_format=ExtractionResult and output_config effort. stop_reason refusal or max_tokens = PermanentError. Turn on the server-side refusal fallback as the SDK documents it for Opus 5.5 and record which model answered.
-5. Cost in integer micro-dollars with Decimal (never float). Every call, including failures and cache hits, posts to core-api /internal/llm-calls (add that endpoint and GET /internal/llm-calls/month-to-date in core-api).
-6. Budget hard stop: month-to-date at or above LLM_MONTHLY_BUDGET_USD = PermanentError with no API call.
+3. models.yaml (extract: claude-sonnet-5-5, effort high, max_tokens 32000, plus the price table), prompts/extract_rules.v1.md (system prompt), app/extraction/prompt.py. Document text ONLY in the user message inside <document url sha256 kind> tags, never in the system prompt.
+4. app/extraction/llm.py: messages.parse with output_format=ExtractionResult and output_config effort. stop_reason refusal or max_tokens = PermanentError. Turn on the server-side refusal fallback as the SDK documents it for Sonnet 5.5 and record which model answered.
+5. Cost in integer micro-dollars with Decimal (never float). Every call, including failures and cache hits, posts to core-api /internal/llm-calls (add that endpoint and GET /internal/llm-calls/total?purpose=extract in core-api).
+6. Budget hard stop (I will never spend more than $5 on extraction): if total logged extraction cost + this call's worst case (input tokens + max_tokens output at the model's prices) would exceed LLM_EXTRACT_BUDGET_USD (5), raise PermanentError with no API call.
 7. Cache in RustFS: extractions/{sha256(sorted doc hashes + prompt file name + model)}.json, written before calling core-api.
 8. terms.extract handler: normalise and PUT text, cache or Claude, POST /internal/rule-drafts (core-api stores the payload and returns 202 for now; validation is Task 8).
 
-Tests first (never call the real API; use a fake client returning tests/fixtures/llm/extract_demo_bank_gold.json, which you write by hand from the fictional Demo Bank fixture text): every case in the plan, including the injection.html fixture and the cost check (35,000 in and 8,000 out on Opus 5.5 = 300,000 micro-dollars).
+Tests first (never call the real API; use a fake client returning tests/fixtures/llm/extract_demo_bank_gold.json, which you write by hand from the fictional Demo Bank fixture text): every case in the plan, including the injection.html fixture and the cost check (35,000 in and 8,000 out on Sonnet 5.5 = 150,000 micro-dollars).
 
-Then a manual smoke test with my ANTHROPIC_API_KEY on one of my real cards (about $0.30). Ask me before running it, and put tokens and cost in the report.
+Then a manual smoke test with my ANTHROPIC_API_KEY on one of my real cards (about $0.15). Ask me before running it, and put tokens and cost in the report.
 
 Hard rules: the LLM never produces a reward number; no real card rules in fixtures; no key in the repo.
 
@@ -272,7 +272,7 @@ Goal:
 1. Export each published card's rule set and citations to evals/extraction/cards/<slug>.expected.json (from the database, never written from memory).
 2. evals/extraction/run.py: runs the real extraction code (no cache) on the stored documents, scores field-level precision and recall, rule-key recall and quote match rate per card and overall, writes evals/results/<date>-<model>-<prompt>.json, prints a table and the cost. Unit-test the scoring with two tiny hand-made rule sets (the three cases in the plan).
 3. .github/workflows/eval-extraction.yml: on pull requests touching ai-service/prompts/**, ai-service/models.yaml, ai-service/app/extraction/** or schema/**, and workflow_dispatch; needs the ANTHROPIC_API_KEY secret; fails if overall field F1 drops more than 2 points below the latest main result. Not nightly (D12, budget).
-4. Ask me before the first real run (about $1.50). Put the scores and the cost in the report.
+4. Ask me before the first real run (about $1.50 for 10 cards). The runner must log its calls as purpose extract and obey the LLM_EXTRACT_BUDGET_USD stop. Put the scores and the cost in the report.
 5. Write docs/explainers/F2-card-knowledge-pipeline.md from the MERGED code, following docs/explainers/README.md, with the five bundles listed in the plan, a Mermaid flow per bundle, real code excerpts, the worked example (one Demo Bank Gold refresh from POST /admin/cards to a published version) and the interview questions listed in the plan.
 6. Update docs/plan/roadmap.md (F2 done, eval schedule), docs/design/solution-design.md (card_source, refresh, review_event, golden_example, retry ownership) and the CLAUDE.md commands section (worker and web commands).
 
