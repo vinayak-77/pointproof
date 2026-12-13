@@ -296,7 +296,7 @@ Fixtures (all fictional; merchants `demo-style`, `demo-mart` and `demo-merchant`
 }
 ```
 
-- [ ] **Step 1: Write the failing tests** in `RewardRulesSchemaTest`, validating with networknt against `schema/reward-rules.schema.json` (modify fixture JSON in the test with Jackson's tree model):
+- [x] **Step 1: Write the failing tests** in `RewardRulesSchemaTest`, validating with networknt against `schema/reward-rules.schema.json` (modify fixture JSON in the test with Jackson's tree model):
   - `demoBankGoldIsValid`, `demoCashbackIsValid`, `demoPercentBackIsValid`: zero validation errors.
   - `multiplierFactorZeroIsRejected`: gold with `accelerators[0].earn.factor = 0` → at least one error.
   - `ruleWithoutKeyIsRejected`: gold with `earn.key` removed → at least one error.
@@ -306,10 +306,10 @@ Fixtures (all fictional; merchants `demo-style`, `demo-mart` and `demo-merchant`
   - `nestedAnyIsRejected`: gold with `accelerators[0].when = {"any": [{"any": [{"categories": ["dining"]}]}]}` → at least one error.
   - `windowWithoutDaysIsRejected`: gold with `milestones[2].window_days` removed → at least one error.
   - `pointsCardWithoutRedemptionIsRejected`: gold with `redemption` removed → at least one error.
-- [ ] **Step 2: Run.** `./gradlew :engine:test --tests '*RewardRulesSchemaTest'`. Expected: FAIL (files missing).
-- [ ] **Step 3: Write the schema and the three fixtures** as specified above.
-- [ ] **Step 4: Run.** Same command. Expected: 11 PASS.
-- [ ] **Step 5: Commit** `feat(schema): add reward rule JSON Schema with three fictional cards`.
+- [x] **Step 2: Run.** `./gradlew :engine:test --tests '*RewardRulesSchemaTest'`. Expected: FAIL (files missing).
+- [x] **Step 3: Write the schema and the three fixtures** as specified above.
+- [x] **Step 4: Run.** Same command. Expected: 11 PASS.
+- [x] **Step 5: Commit** `feat(schema): add reward rule JSON Schema with three fictional cards`.
 
 The real-card check (Regalia Gold and Live+) is already done: see `docs/superpowers/specs/2026-12-13-schema-real-card-check.md`. Nothing from those cards goes into the fixtures.
 
