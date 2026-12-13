@@ -445,3 +445,69 @@ D1 to D12 record the reward rule schema design (schema v2), agreed in the projec
 - **Trade-off accepted:** tests depend on the fixture's array order (for example `exclusions[0]` is `no-fuel`).
 - **Revisit if:** fixture order changes often; then select by key instead of index.
 - **Assumptions to confirm:** none.
+
+### D34. Caps apply one after another in a fixed order, each to what the previous ones let through
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** The cap list for a purchase is: the chosen accelerator's linked cap, then, in list order, every cap no accelerator links to whose `when` matches (or has no `when`). Caps linked to an accelerator that was not chosen are left out. Each cap clips the base and bonus as they stand after the caps before it.
+- **Why:** It is the plan's order and D5's scope rule. Clipping one after another means each counter records only units that were actually paid, so a category cap and a global cap stay consistent: in `globalCapAppliesAfterCategoryCap`, `online-cap` lets 100 through and `monthly-cap` then clips it to 40.
+- **Alternatives considered:**
+  1. Apply every cap to the unclipped amounts and pay the smallest result. Not chosen: each counter would then add units that a different cap removed, so caps would fill faster than the bank's own counting.
+  2. Apply caps in plain list order, linked caps included. Not chosen: the result would depend on where a reviewer happened to put the linked cap in the list, which the bank's terms never say.
+- **Trade-off accepted:** with two `TOTAL` caps, the second sees the first's clipped total, so the order matters. It is fixed and documented, not configurable.
+- **Revisit if:** a card's terms say a global cap is counted before category caps.
+- **Assumptions to confirm:** none.
+
+### D35. A cap counter adds the units it let through, never goes down, and is only written when it changes
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `headroom = max(0, limitUnits − used)`. A `BONUS_ONLY` cap counts the bonus it kept; a `TOTAL` cap counts the base plus bonus it kept. The counter becomes `used + counted` (with `Math.addExact`) and is written only when `counted > 0`. A counter already above its limit therefore stays exactly as it was, and no zero entries are added to `newState`.
+- **Why:** Plan review focus 3: a counter above its limit (data entered late, or a limit lowered in a new rule version) must give 0 headroom and never negative points. Counting kept units, not attempted ones, means `used` is what the bank has paid against the cap.
+- **Alternatives considered:**
+  1. Count the units attempted before clipping. Not chosen: the counter could run past the limit on every purchase, and after a limit is raised in a new version it would hide headroom the user really has.
+  2. Clamp `used` down to the limit when it is above it. Not chosen: it would silently change the caller's record of past spend, which may be the correct figure under the old limit.
+  3. Always write the cap's key, even when 0 is counted. Not chosen: a purchase that a cap does not affect would change `newState`, which makes "nothing changed" harder to check in replays.
+- **Trade-off accepted:** callers must reset each counter at its period boundary (D8); the engine never does.
+- **Revisit if:** F3 replays show counters drifting from bank statements.
+- **Assumptions to confirm:** none.
+
+### D36. A `TOTAL` cap removes bonus before base; the explanation shows the full bonus, then a negative cap step
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `TOTAL` clips `base + bonus` to headroom, taking units from the bonus first and then from the base. The accelerator's step keeps its unclipped bonus, and each cap that removed units adds a step with `−removed`, so the steps always add up to `earned`.
+- **Why:** The plan says to remove bonus first, which keeps the base rate's explanation meaningful. Showing the full bonus and then the cut lets the proof sheet say "5x would give 160, the dining cap removed 60", which is what a user disputing a statement needs.
+- **Alternatives considered:**
+  1. Show the accelerator step with its bonus after capping. Not chosen: the cap would vanish from the explanation, and the user could not see why 5x paid less than 5x.
+  2. Remove base and bonus in proportion. Not chosen: no checked card describes it, and proportional splits need rounding rules of their own.
+- **Trade-off accepted:** an accelerator step can show more than the purchase finally earns from it.
+- **Revisit if:** the proof sheet design in F4 prefers net figures.
+- **Assumptions to confirm:** none.
+
+### D37. Cap limits stay in the card's reward unit and are converted on each evaluation
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `Cap.limit` keeps the value as written (points, or rupees on a cashback card). The engine calls `rules.toUnits(cap.limit())` when it applies the cap (₹1,000 becomes 100,000 paise). All headroom maths is then in `long` units.
+- **Why:** The stored limit matches the bank's quote in `rule_source` and what a reviewer reads ("₹1,000 a month"), and D26 keeps the conversion and its rounding in one method.
+- **Alternatives considered:**
+  1. Convert once at parse time and store `limitUnits` on `Cap`. Not chosen: it changes the plan's `Cap` record, and the reviewer-facing value would then be paise.
+  2. Do headroom maths in BigDecimal rupees. Not chosen: D4 chose whole units so that caps, explanations and property tests share integer maths.
+- **Trade-off accepted:** a tiny repeated conversion per cap per purchase.
+- **Revisit if:** profiling of replays (F11) shows it matters.
+- **Assumptions to confirm:** none.
+
+### D38. Caps appear in `capsHit` and the explanation only when they removed units, never in `appliedRuleKeys`
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** A cap that only counted units (room left) changes `newState` but adds nothing to `capsHit`, `appliedRuleKeys` or the explanation. A cap that removed units is in `capsHit` and has a step: "Cap dining-cap limits the bonus to 2500 points per statement cycle (2400 points already used): removed 60 points".
+- **Why:** The plan puts a cap in `capsHit` only if it removed units. `appliedRuleKeys` lists the rules that set the amount (exclusion, or base and accelerator), and Task 7's tests expect exactly `base, dining-5x` for an uncapped dining purchase.
+- **Alternatives considered:**
+  1. Add every cap checked to `appliedRuleKeys`. Not chosen: it would break Task 7's agreed expectations, and the list would mix rules that changed the result with rules that only counted.
+  2. Add a zero step for every cap checked. Not chosen: explanations would grow with every global cap, and the proof sheet would show "cap: removed 0" on most purchases.
+- **Trade-off accepted:** the result does not say how much headroom is left; the caller can work it out from `newState` and the rule set (the best-card ranking needs it for ties).
+- **Revisit if:** best card (F4) needs headroom in the result itself.
+- **Assumptions to confirm:** none.

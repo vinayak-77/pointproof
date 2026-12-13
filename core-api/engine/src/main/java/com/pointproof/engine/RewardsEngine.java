@@ -3,10 +3,13 @@ package com.pointproof.engine;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Calculates the reward for one purchase. Pure and stateless: no clock, no I/O; everything it needs comes in as
@@ -38,12 +41,14 @@ public final class RewardsEngine {
         Earn earn = rules.earn();
         List<ExplanationStep> explanation = new ArrayList<>();
         List<String> appliedRuleKeys = new ArrayList<>();
+        List<String> capsHit = new ArrayList<>();
+        Map<String, Long> capUsed = new HashMap<>(state.capUsed());
         BigDecimal cycle = state.cycleEligibleSpend();
         long earned;
         BigDecimal newCycle;
 
         if (earn.minTxnAmount() != null && amount.compareTo(earn.minTxnAmount()) < 0) {
-            // Below the minimum nothing is earned at all: no base, no accelerator.
+            // Below the minimum nothing is earned at all: no base, no accelerator, no cap counted.
             earned = 0;
             newCycle = cycle;
             explanation.add(new ExplanationStep(earn.key(),
@@ -53,20 +58,99 @@ public final class RewardsEngine {
             newCycle = cycle.add(amount);
             appliedRuleKeys.add(earn.key());
             explanation.add(new ExplanationStep(earn.key(), describeBase(rules, amount, base), base));
-            earned = base;
 
             ChosenAccelerator chosen = chooseAccelerator(rules, purchase, base);
+            long bonus = 0;
             if (chosen != null) {
-                earned = Math.addExact(earned, chosen.bonus());
+                bonus = chosen.bonus();
                 appliedRuleKeys.add(chosen.accelerator().key());
                 explanation.add(new ExplanationStep(chosen.accelerator().key(),
-                        describeBonus(rules, chosen, amount), chosen.bonus()));
+                        describeBonus(rules, chosen, amount), bonus));
             }
+
+            Earned capped = applyCaps(rules, purchase, chosen, new Earned(base, bonus), capUsed, capsHit, explanation);
+            earned = Math.addExact(capped.base(), capped.bonus());
         }
 
-        PeriodState newState = new PeriodState(state.capUsed(), state.milestoneSpend(), newCycle, state.cardOpenedOn());
+        PeriodState newState = new PeriodState(capUsed, state.milestoneSpend(), newCycle, state.cardOpenedOn());
         return new RewardResult(earned, rules.rewardUnit(), value(rules, earned), appliedRuleKeys,
-                List.of(), List.of(), explanation, newState);
+                capsHit, List.of(), explanation, newState);
+    }
+
+    /** Units earned so far for one purchase, split so that caps can remove bonus before base. */
+    private record Earned(long base, long bonus) {
+    }
+
+    /**
+     * Applies caps in a fixed order: the chosen accelerator's linked cap, then every cap no accelerator links to whose
+     * condition matches (no condition: global), in list order. Each cap clips to its headroom, which is never
+     * negative, and counts what it lets through in {@code capUsed}. A cap that removed units is added to
+     * {@code capsHit} with a negative explanation step.
+     */
+    private static Earned applyCaps(RuleSet rules, Purchase purchase, ChosenAccelerator chosen, Earned earned,
+            Map<String, Long> capUsed, List<String> capsHit, List<ExplanationStep> explanation) {
+        for (Cap cap : capsInOrder(rules, purchase, chosen)) {
+            long limit = rules.toUnits(cap.limit());
+            long used = capUsed.getOrDefault(cap.key(), 0L);
+            long headroom = Math.max(0, limit - used);
+
+            long counted;
+            long removed;
+            switch (cap.appliesTo()) {
+                case BONUS_ONLY -> {
+                    counted = Math.min(earned.bonus(), headroom);
+                    removed = earned.bonus() - counted;
+                    earned = new Earned(earned.base(), counted);
+                }
+                case TOTAL -> {
+                    long total = Math.addExact(earned.base(), earned.bonus());
+                    counted = Math.min(total, headroom);
+                    removed = total - counted;
+                    long fromBonus = Math.min(earned.bonus(), removed);
+                    earned = new Earned(earned.base() - (removed - fromBonus), earned.bonus() - fromBonus);
+                }
+                default -> throw new IllegalStateException("Unknown cap scope " + cap.appliesTo());
+            }
+
+            if (counted > 0) {
+                capUsed.put(cap.key(), Math.addExact(used, counted));
+            }
+            if (removed > 0) {
+                capsHit.add(cap.key());
+                explanation.add(new ExplanationStep(cap.key(), describeCap(rules, cap, used, removed), -removed));
+            }
+        }
+        return earned;
+    }
+
+    private static List<Cap> capsInOrder(RuleSet rules, Purchase purchase, ChosenAccelerator chosen) {
+        Set<String> linked = new HashSet<>();
+        for (Accelerator accelerator : rules.accelerators()) {
+            if (accelerator.capKey() != null) {
+                linked.add(accelerator.capKey());
+            }
+        }
+        List<Cap> caps = new ArrayList<>();
+        if (chosen != null && chosen.accelerator().capKey() != null) {
+            String key = chosen.accelerator().capKey();
+            rules.caps().stream().filter(cap -> cap.key().equals(key)).findFirst().ifPresent(caps::add);
+        }
+        for (Cap cap : rules.caps()) {
+            if (!linked.contains(cap.key()) && (cap.when() == null || cap.when().matches(purchase))) {
+                caps.add(cap);
+            }
+        }
+        return caps;
+    }
+
+    private static String describeCap(RuleSet rules, Cap cap, long used, long removed) {
+        String scope = switch (cap.appliesTo()) {
+            case BONUS_ONLY -> "bonus";
+            case TOTAL -> "total";
+        };
+        return "Cap " + cap.key() + " limits the " + scope + " to " + units(rules.rewardUnit(), rules.toUnits(cap.limit()))
+                + " per " + cap.period().name().toLowerCase().replace('_', ' ') + " (" + units(rules.rewardUnit(), used)
+                + " already used): removed " + units(rules.rewardUnit(), removed);
     }
 
     private record ChosenAccelerator(Accelerator accelerator, long bonus) {
@@ -141,7 +225,7 @@ public final class RewardsEngine {
     private static String describeBase(RuleSet rules, BigDecimal amount, long base) {
         Earn earn = rules.earn();
         String rate = switch (earn.rate()) {
-            case PointsPerAmount p -> p.points() + " points per " + rupees(p.perAmount());
+            case PointsPerAmount p -> units(RewardUnit.POINTS, p.points()) + " per " + rupees(p.perAmount());
             case Percent p -> p.percent().stripTrailingZeros().toPlainString() + "%";
         };
         String rounding = switch (earn.rounding()) {
