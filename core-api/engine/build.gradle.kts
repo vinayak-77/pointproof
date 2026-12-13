@@ -28,6 +28,13 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+// The parser validates against the shared schema; package it from schema/ (the single source of truth), never a copy.
+tasks.processResources {
+    from(rootDir.resolve("../schema/reward-rules.schema.json")) {
+        into("com/pointproof/engine")
+    }
+}
+
 tasks.test {
     useJUnitPlatform {
         includeEngines("junit-jupiter", "jqwik")

@@ -244,3 +244,138 @@ D1 to D12 record the reward rule schema design (schema v2), agreed in the projec
 - **Trade-off accepted:** none significant.
 - **Revisit if:** a card needs "domestic or international" spelt out (leave the field out instead).
 - **Assumptions to confirm:** `international: false` matches domestic purchases only.
+
+### D19. Map JSON straight onto the engine records, with type-based polymorphism where the JSON nests and a creator where it is flat
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** The engine records carry Jackson annotations. `Boost` and `MilestoneReward` use `@JsonTypeInfo(use = NAME, property = "type")` with `@JsonSubTypes`, so `Percent` is registered under `percent` for both `EarnRate` and `Boost`. `Earn` has a `@JsonCreator` factory that reads the flat JSON (`key`, `type`, `points`, `per_amount`, `percent`, `rounding`, `min_txn_amount`) and builds the `EarnRate`. `Accelerator.boost` is read from `earn` and `capKey` from `cap` through `@JsonProperty`.
+- **Why:** In JSON the base rate's fields sit beside `key` and `rounding`, but the plan's `Earn(key, rate, rounding, minTxnAmount)` nests them. Jackson cannot combine `@JsonUnwrapped` with polymorphic types. One small creator keeps a single model and no copying layer.
+- **Alternatives considered:**
+  1. A separate set of DTO records that mirror the JSON, converted into the engine records. Not chosen: it doubles every record (about 15), and each new schema field would need edits in two places plus the converter, which is the drift D9 is meant to catch.
+  2. A custom `JsonDeserializer` for `EarnRate` that reads its parent node. Not chosen: it is more code than the creator, and Jackson 3 changed the deserializer API, so it is the part most likely to break on upgrades.
+  3. Change the schema to nest the rate (`earn: {key, rate: {type, ...}, rounding}`). Not chosen: the schema and fixtures were agreed and merged in Task 5, and a shape change now needs a `schema_version` bump for no user-facing gain.
+- **Trade-off accepted:** the engine module depends on Jackson annotations, which it already needed for parsing.
+- **Revisit if:** the engine is ever used without Jackson, or `Earn` gains more rate types (the switch grows).
+- **Assumptions to confirm:** none.
+
+### D20. Read lower snake case enum values with case-insensitive enum matching
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** The parser's mapper enables `MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS`, so `food_delivery` reads as `Category.FOOD_DELIVERY` and `card_setup_window` as `Period.CARD_SETUP_WINDOW`.
+- **Why:** Every enum value in the schema is the Java constant in lower case, so no per-constant mapping is needed. Schema validation runs first and allows only the lower-case values, so the looser matching never accepts input the schema rejects.
+- **Alternatives considered:**
+  1. `@JsonProperty("food_delivery")` on each constant. Not chosen: 26 categories plus the other enums mean about 50 strings that must stay in step with the schema by hand.
+  2. A `@JsonCreator`/`@JsonValue` pair per enum doing `toLowerCase`. Not chosen: the same code repeated in 8 enums, for what one mapper flag does.
+- **Trade-off accepted:** the mapper alone, without the schema step, would also accept `DINING`; it is never used without the schema step.
+- **Revisit if:** an enum value in the schema stops being its constant name in lower case.
+- **Assumptions to confirm:** none.
+
+### D21. The parser's mapper is strict and reads decimals as BigDecimal
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `USE_BIG_DECIMAL_FOR_FLOATS`, `FAIL_ON_UNKNOWN_PROPERTIES`, `FAIL_ON_NULL_FOR_PRIMITIVES` on; `ACCEPT_FLOAT_AS_INT` off; `currency` ignored explicitly on `RuleSet` (the schema fixes it to `INR`). The JSON is read once into a tree; the same tree is validated and then mapped.
+- **Why:** `0.20` per point must stay exactly `0.20` (CLAUDE.md: never floats for money). A schema field that the model forgot fails loudly instead of being dropped. Validating and mapping the same tree means the checked document and the mapped one cannot differ.
+- **Alternatives considered:**
+  1. Jackson defaults. Not chosen: decimals in the tree would be `double` (so `2500.5` checks and `0.20` values go through binary floating point), and Jackson 3 ignores unknown properties by default.
+  2. Let networknt parse the string and Jackson parse it again for mapping. Not chosen: two parses with possibly different number handling.
+- **Trade-off accepted:** a new schema field fails parsing until the record gains it, which is intended (D9).
+- **Revisit if:** never expected; this is the money rule.
+- **Assumptions to confirm:** none.
+
+### D22. Floors use exact BigDecimal operations, with no chosen division scale
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** Points blocks use `amount.divideToIntegralValue(perAmount)`; percent cashback uses `amount.multiply(percent).setScale(0, FLOOR)` (rupees × percent equals paise); points × blocks use `Math.multiplyExact`. Value per redemption is `earned × valuePerPoint` at scale 2, `HALF_UP`, as the plan says.
+- **Why:** `divideToIntegralValue` gives the exact integer quotient, so no intermediate scale or rounding mode can push ₹1,499.99 / 150 from 9.99993 to 10. Multiplication is always exact in BigDecimal.
+- **Alternatives considered:**
+  1. `amount.divide(perAmount, 10, FLOOR)` then floor. Not chosen: the scale is arbitrary, and it is a second rounding step a reviewer has to reason about.
+  2. `divide(perAmount, MathContext.DECIMAL128)`. Not chosen: it rounds `HALF_EVEN` at 34 digits before the floor, so the result is right only because the numbers are small.
+  3. Convert to paise as `long` first and use integer division. Not chosen: `per_amount` and `percent` may have decimals (for example 1.5%), which integer maths cannot hold.
+- **Trade-off accepted:** none significant.
+- **Revisit if:** a card defines a rate that is not a finite decimal (none can be written in the schema).
+- **Assumptions to confirm:** none.
+
+### D23. Cross-field checks run in the parser, on the mapped model, after schema validation, and report every error
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `RuleSetParser.parse` validates against the schema; if that fails it throws the schema errors only. Otherwise it maps to `RuleSet` and runs four checks (unique keys, linked caps, rate type matches reward unit, whole points), collecting all failures before throwing.
+- **Why:** The checks need a structurally valid document, so running them after the schema step avoids null checks everywhere. Typed records make them short. Reporting every error lets the F2 reviewer fix a rule set in one pass.
+- **Alternatives considered:**
+  1. Checks in `RuleSet`'s compact constructor. Not chosen: any test or later caller that builds a `RuleSet` in code (Tasks 7 to 10, replays) would have to satisfy all checks, and the errors could only be thrown one at a time.
+  2. Checks on the `JsonNode` before mapping. Not chosen: they would walk untyped paths such as `get("accelerators").get(i).get("cap")`, which is longer and duplicates what the mapper already does.
+  3. Run schema and cross-field checks together and report both lists. Not chosen: after a schema failure, cross-field checks report confusing knock-on errors on a broken document.
+- **Trade-off accepted:** a `RuleSet` built in code skips the checks; only parsed rule sets are guaranteed valid.
+- **Revisit if:** rule sets are built in code outside tests.
+- **Assumptions to confirm:** none.
+
+### D24. Invalid rule sets throw an unchecked `InvalidRuleSetException` with an error list; bad inputs to the engine throw `IllegalArgumentException`
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `InvalidRuleSetException extends RuntimeException` and exposes `errors()` as well as a joined message; each error names the offending key or JSON path. `evaluate` throws `IllegalArgumentException` for an amount ≤ 0, and `PeriodState` throws it for a negative `cycleEligibleSpend` (a null one becomes zero).
+- **Why:** The plan asks for an unchecked exception. The list lets the review API (F2) return errors as structured data instead of splitting a message. Negative cycle spend would make the cycle-total floor give wrong deltas, so it is rejected where it enters.
+- **Alternatives considered:**
+  1. A checked exception. Not chosen: every caller (tests, Spring services) would have to catch or declare it, and Spring maps unchecked exceptions to HTTP errors more simply.
+  2. Return a result type (`ParseResult` with errors or a `RuleSet`). Not chosen: Java has no built-in either type, and every happy-path caller would have to unwrap it.
+- **Trade-off accepted:** callers must remember to catch it where a bad rule set is expected (the review endpoint).
+- **Revisit if:** the review API needs error codes rather than messages.
+- **Assumptions to confirm:** none.
+
+### D25. The engine jar contains the schema, copied from `schema/` at build time
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `engine/build.gradle.kts` copies `../schema/reward-rules.schema.json` into the engine's resources at `com/pointproof/engine/` in `processResources`. `RuleSetParser` loads it from the classpath once per instance.
+- **Why:** `schema/` stays the single source of truth (CLAUDE.md), with no committed copy, and the app (Task 11+) gets the schema inside the jar with no file paths to configure.
+- **Alternatives considered:**
+  1. Pass the schema path into the parser (system property or Spring config). Not chosen: every runtime (tests, app, Docker image) would need the path set, and a wrong path only fails at startup.
+  2. A committed copy in `engine/src/main/resources`. Not chosen: two copies that can drift, which is what the single schema folder exists to prevent.
+  3. Add the whole `schema/` folder as a resource directory. Not chosen: it would ship the example cards inside the production jar.
+- **Trade-off accepted:** a Docker build of core-api must include `schema/` in its build context.
+- **Revisit if:** the schema is published as its own artifact for both services.
+- **Assumptions to confirm:** none.
+
+### D26. `toUnits` floors cashback to whole paise and requires whole points
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** On a points card `toUnits` uses `longValueExact()` (the parser has already checked whole numbers). On a cashback card it moves the decimal point two places and floors, so a ₹1,000.505 limit becomes 100,050 paise.
+- **Why:** The parser only checks whole numbers on points cards, so a cashback limit could in theory have fractional paise. Flooring means the engine never pays more than the bank's written limit or bonus.
+- **Alternatives considered:**
+  1. `HALF_UP` to the nearest paisa. Not chosen: it can round a limit up and overpay by a paisa, which breaks the "never exceeds a cap" invariant in Task 10.
+  2. Throw on fractional paise, or add a parser check. Not chosen: the plan's check list does not include it, and no real terms write limits below a paisa; flooring is safe without adding a rule.
+- **Trade-off accepted:** a limit with a fractional paisa is silently floored.
+- **Revisit if:** extraction ever produces sub-paisa amounts (that would point to an extraction bug).
+- **Assumptions to confirm:** flooring is acceptable instead of rejecting such a rule set.
+
+### D27. `Condition.matches` is left to Task 7
+
+- **Area:** scope
+- **Decided by:** Claude (for review)
+- **Decision:** Task 6 creates the `Condition` record and its parsing, but not `matches(Purchase)`, although the plan's interface list shows it.
+- **Why:** Task 7 owns condition matching and its tests (`ConditionTest`). Writing it now would be untested code in this commit, against test-first.
+- **Alternatives considered:**
+  1. Implement `matches` now. Not chosen: no Task 6 test exercises it, so a bug could sit unnoticed until Task 7.
+  2. A stub that throws `UnsupportedOperationException`. Not chosen: a public method that always throws is a trap for anyone reading the API.
+- **Trade-off accepted:** the record does not yet match the plan's full interface.
+- **Revisit if:** none; Task 7 adds it.
+- **Assumptions to confirm:** none.
+
+### D28. Base earn: `appliedRuleKeys` and the explanation text
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** The earn key goes into `appliedRuleKeys` when the purchase meets the minimum (even if it earns 0, as ₹149 on Demo Bank Gold does), and not when it is below the minimum. The explanation text is plain English with rupees written as `₹1500` (no digit grouping), for example "Base rate 4 points per ₹150 on ₹1500, floored per transaction: 40 points" and "Below the minimum transaction of ₹100, so no base earn".
+- **Why:** The rule applied in the first case (the purchase was too small for a block); in the second it did not apply. The engine's text is for logs and tests; the number a user sees comes from `delta`, and presentation (grouping, Hindi after launch) belongs to the web app.
+- **Alternatives considered:**
+  1. Add the key only when units > 0. Not chosen: the proof sheet could not then cite the base rule for "₹149 earns 0".
+  2. Indian digit grouping (`₹1,500`) in the engine. Not chosen: locale formatting is presentation, and the engine would need a locale it has no reason to know.
+  3. Structured codes (`BELOW_MINIMUM` with parameters) instead of text. Not chosen: the plan's `ExplanationStep` has a description string; codes can be added later without removing it.
+- **Trade-off accepted:** explanation text is not user-ready copy.
+- **Revisit if:** F4 (chat) or the proof sheet needs localised steps.
+- **Assumptions to confirm:** the earn key counts as applied for a purchase that meets the minimum but earns 0.

@@ -2,11 +2,21 @@ package com.pointproof.engine;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 
-/** Test access to the shared {@code schema/} folder; its location comes from the Gradle test task. */
+/**
+ * Test access to the shared {@code schema/} folder (its location comes from the Gradle test task),
+ * the three fictional cards, and purchases built from them.
+ */
 final class Fixtures {
+
+    static final String DEFAULT_MERCHANT = "demo-merchant";
+    static final LocalDate DEFAULT_DATE = LocalDate.of(2027, 1, 15);
+
+    private static final RuleSetParser PARSER = new RuleSetParser();
 
     private Fixtures() {
     }
@@ -27,5 +37,34 @@ final class Fixtures {
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read fixture " + file, e);
         }
+    }
+
+    static RuleSetParser parser() {
+        return PARSER;
+    }
+
+    static RuleSet gold() {
+        return PARSER.parse(read("demo-bank-gold.json"));
+    }
+
+    static RuleSet cashback() {
+        return PARSER.parse(read("demo-cashback.json"));
+    }
+
+    static RuleSet percentBack() {
+        return PARSER.parse(read("demo-percent-back.json"));
+    }
+
+    /** A domestic online purchase at {@code demo-merchant} on 2027-01-15. */
+    static Purchase purchase(Category category, String amount) {
+        return purchaseAt(category, amount, DEFAULT_MERCHANT);
+    }
+
+    static Purchase purchaseAt(Category category, String amount, String merchant) {
+        return new Purchase(category, merchant, new BigDecimal(amount), DEFAULT_DATE, Channel.ONLINE, false);
+    }
+
+    static Purchase international(Category category, String amount) {
+        return new Purchase(category, DEFAULT_MERCHANT, new BigDecimal(amount), DEFAULT_DATE, Channel.ONLINE, true);
     }
 }
