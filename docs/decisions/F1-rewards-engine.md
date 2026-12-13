@@ -576,3 +576,43 @@ D1 to D12 record the reward rule schema design (schema v2), agreed in the projec
 - **Trade-off accepted:** a card whose terms do cap milestone bonuses needs a new schema field (a `schema_version` change under D1).
 - **Revisit if:** real terms are found that cap milestone bonuses.
 - **Assumptions to confirm:** none.
+
+### D44. Property tests generate one scenario per card, so the state always uses that card's cap and milestone keys
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** A single `Scenario(rules, purchase, state)` arbitrary picks a card first, then uses `flatMap` to build a state from that card's caps (usage 0 to 2× each limit in units) and milestones (₹0 to ₹10,00,000 each), plus a random cycle spend and an open date from 2026-07-01 to 2027-01-15 (null a quarter of the time). Dates come from epoch-day longs; the purchase date is fixed at 2027-01-15, as in `Fixtures`.
+- **Why:** A state generated without knowing the card would use keys the card does not have, so caps would always start empty and the "above the limit" and clipping paths would almost never run. A probe over 1,000 tries confirmed the branches are reached: 183 earn exclusions, 85 milestone exclusions, 87 clipped caps, 94 milestones reached (11 of them bonuses on earn-excluded purchases).
+- **Alternatives considered:**
+  1. Independent `@ForAll` parameters for card, purchase and state. Not chosen: the state cannot depend on the card, so most cases test nothing about caps.
+  2. The `jqwik-time` module for dates. Not chosen: a new test dependency for one date range that two lines of `toEpochDay` cover.
+  3. Random purchase dates as well. Not chosen: the task's generator list does not include them, and varying the open date over a range that straddles the 90-day window already covers both sides of its end.
+- **Trade-off accepted:** the three fixture cards are the only rule sets tested; a random rule set generator would find more, but it is a project of its own.
+- **Revisit if:** a new block (a `schema_version` change) adds engine paths the fixtures do not exercise.
+- **Assumptions to confirm:** none.
+
+### D45. Properties decide "excluded" from the rule set, not from the engine's output, and the cap property also checks that counters never fall
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `Scenario.excludedFrom(scope)` checks every exclusion's scope and `when` against the purchase itself. `capCountersNeverGrowPastLimit` asserts `before ≤ after ≤ limit` when a counter starts at or below its limit, and `after == before` when it starts above. The milestone property also asserts `milestonesReached` is empty.
+- **Why:** Reading exclusion from the engine's `appliedRuleKeys` would make the property agree with whatever the engine did, including a bug that skipped the exclusion. The extra lower bound and the empty-milestones check cost one line each and catch a counter being reset or a bonus paid on excluded spend.
+- **Alternatives considered:**
+  1. Detect exclusion from `appliedRuleKeys`. Not chosen: circular, as above.
+  2. Only the task's literal checks (`after ≤ limit`; counters unchanged). Not chosen: a counter wrongly reset to 0 would still pass.
+- **Trade-off accepted:** the test repeats the matching rule "an exclusion applies when its scope and `when` match", which is short and is itself tested in `ConditionTest`.
+- **Revisit if:** exclusions gain a priority or override rule.
+- **Assumptions to confirm:** none.
+
+### D46. Property tests run jqwik's defaults: 1,000 tries, random seed, failing seeds remembered locally
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** No `tries` or `seed` overrides. A failing seed is stored in `core-api/engine/.jqwik-database`, which `.gitignore` already excludes (F0 D23), so a failure is replayed first on the next local run.
+- **Why:** 5,000 evaluations take about a second, so CI time is not an issue, and a different seed per run explores more inputs over time.
+- **Alternatives considered:**
+  1. A fixed seed. Not chosen: every run would test the same 1,000 cases, so CI would never find anything new.
+  2. More tries (10,000). Not chosen: the branch probe shows each path is already hit dozens of times in 1,000; more tries mostly repeat them.
+- **Trade-off accepted:** a CI failure can be random; jqwik prints the seed and the shrunk example, and the rule is to turn it into a unit test.
+- **Revisit if:** CI shows a flaky property failure that cannot be reproduced from its seed.
+- **Assumptions to confirm:** none.

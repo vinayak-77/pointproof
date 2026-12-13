@@ -37,3 +37,12 @@ Tasks 5 to 10 append from C5.
 - **What we tried:** cashback as points worth ₹0.01; BigDecimal rupees through the engine.
 - **Resolution:** a `reward_unit` on the card. Cashback is written in rupees in the schema, and the engine counts whole units (points or paise), so both share one set of integer maths. See F1 D4.
 - **Lesson:** separate how data is written for humans from how it is computed; a single internal unit keeps the maths and the invariants simple.
+
+### C5. The health test reported a missing image when Docker itself was not running
+
+- **Task:** Task 10 (F1), 2026-12-13
+- **Problem:** `./gradlew test` failed in `:app` with `HealthEndpointIT > initializationError` and `ContainerFetchException: Can't get Docker image: RemoteDockerImage(imageName=pgvector/pgvector:pg19 ...)`. Because `:app` failed first, Gradle stopped before running the engine tests, and the engine results folder still held a stale result from a deleted probe test, which made the run look as if most tests had vanished.
+- **Why it was hard:** the top-level message points at the image (a pull, a tag, or the pg19 choice from F0 D19), which is the wrong place to look. The real cause was three `Caused by` lines further down: `Could not find a valid Docker environment`, `dial unix /Users/vinayakarora/.docker/run/docker.sock: connect: no such file or directory`. Docker Desktop was simply not running.
+- **What we tried:** `docker info` (it printed the client section only, which looked as if Docker were fine); then reading every `Caused by` line in the JUnit XML, which named the missing socket.
+- **Resolution:** started Docker Desktop (`open -a Docker`, ready in about 4 seconds), deleted the stale test results, and re-ran: 78 core-api tests and 1 ai-service test passed. No code change.
+- **Lesson:** read the deepest `Caused by` first; Testcontainers wraps "no Docker" as an image error. And clear old test reports before counting results, or a partial run can look complete.

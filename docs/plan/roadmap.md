@@ -18,8 +18,8 @@ Week 1 starts Monday 14 December 2026. Estimates assume about 15 hours a week.
 
 | Week | Dates | Feature | Status |
 | --- | --- | --- | --- |
-| 1 | 14 to 20 Dec | F0 Foundations, F1 Rewards engine | **Next** |
-| 2 | 21 to 27 Dec | F1 Rewards engine (finish), F2 Card knowledge pipeline (start) | |
+| 1 | 14 to 20 Dec | F0 Foundations, F1 Rewards engine | **Done** |
+| 2 | 21 to 27 Dec | F1 Rewards engine (finish), F2 Card knowledge pipeline (start) | **Next** (F2; F1 finished in week 1) |
 | 3 to 4 | 28 Dec to 10 Jan | F2 Card knowledge pipeline; 5 cards published by end of week 3 | |
 | 4 | 4 to 10 Jan | F3 Accounts, web app and wallet | |
 | 5 | 11 to 17 Jan | F4 Card pages with citations, F5 Best card for a purchase | |
@@ -71,7 +71,7 @@ flowchart LR
 ## F0 Foundations
 
 **Why:** every later feature needs both services running, a shared rule schema and CI. No user-facing value on its own.
-**Depends on:** nothing. **Estimate:** 0.5 week. **Detailed plan:** [`docs/superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md`](../superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md).
+**Status:** Done. **Depends on:** nothing. **Estimate:** 0.5 week. **Detailed plan:** [`docs/superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md`](../superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md).
 
 **Flow (developer):** clone → copy `.env.example` to `.env` → `docker compose -f infra/docker-compose.yml up -d` → run core-api and ai-service → both health endpoints answer → push → CI green.
 
@@ -103,7 +103,7 @@ flowchart LR
 ## F1 Rewards engine
 
 **Why:** the one rule that matters most. Every rupee, point and percentage a user sees comes from here, so it must be exact and proven before anything depends on it.
-**Depends on:** F0. **Estimate:** 1 week. **Detailed plan:** same as F0.
+**Status:** Done. **Depends on:** F0. **Estimate:** 1 week. **Detailed plan:** same as F0.
 
 **Flow (system):** the caller loads a published rule set → builds a `Purchase` (category, amount, date, channel) and the current `PeriodState` → calls `RewardsEngine.evaluate` → gets a `RewardResult` with points or cashback, milestones reached, rupee value per redemption type, rules applied, caps hit, an explanation per step, and the new state.
 
@@ -150,7 +150,7 @@ flowchart LR
 ## F2 Card knowledge pipeline
 
 **Why:** rules can only come from fetched bank documents reviewed by a person. This is the first real AI work and the biggest risk, so it comes early.
-**Depends on:** F0, F1. **Estimate:** 2.5 weeks.
+**Status:** Next. **Depends on:** F0, F1. **Estimate:** 2.5 weeks.
 
 **Flow (admin):** add a card and its source URLs → a job fetches each document → an unchanged hash stops here → text is normalised and chunked → the LLM extracts a rule set with a verbatim quote per rule → code validates it (schema, quotes, sanity) → the draft enters the review queue → the admin sees each rule beside its highlighted quote and approves, edits or rejects → golden examples run through the engine → the admin publishes → the previous version becomes superseded.
 
