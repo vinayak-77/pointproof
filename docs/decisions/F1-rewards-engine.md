@@ -511,3 +511,68 @@ D1 to D12 record the reward rule schema design (schema v2), agreed in the projec
 - **Trade-off accepted:** the result does not say how much headroom is left; the caller can work it out from `newState` and the rule set (the best-card ranking needs it for ties).
 - **Revisit if:** best card (F4) needs headroom in the result itself.
 - **Assumptions to confirm:** none.
+
+### D39. Milestones run last, for every purchase, from a single exit point in `evaluate` (supersedes D32 in part)
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `evaluate` no longer returns early for an earn exclusion. Every purchase goes through one of three earn paths (excluded, below the minimum, or base + accelerator + caps), then through milestones, then out through one `return`. Supersedes D32 only where D32 says an excluded purchase returns the input state object itself: `newState` is now always a new `PeriodState`, equal to the input when nothing changed (Task 7's `excludedSpendLeavesStateUnchanged` checks equality, so it still holds).
+- **Why:** Spend excluded from earn only (Demo Percent Back's international rule) and spend below the minimum must still count towards milestones (plan review focus 8), so milestones must run after every earn path. The plan also requires `newState` to always be a new object.
+- **Alternatives considered:**
+  1. Keep the early return and repeat the milestone code inside the exclusion branch. Not chosen: two copies of the milestone rules, which Task 10's invariants would have to cover twice.
+  2. A separate public `countMilestones` method that callers run after `evaluate`. Not chosen: every caller (best card, replays, advisor) would have to remember to call both, and the design says `evaluate` is the one function.
+- **Trade-off accepted:** `evaluate` is longer; the earn paths and milestones are still split into helper methods.
+- **Revisit if:** `evaluate` grows another stage; then split it into named stage methods.
+- **Assumptions to confirm:** none.
+
+### D40. State stays immutable: work on local copies, return a new `PeriodState`
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** `evaluate` copies `capUsed` and `milestoneSpend` into local `HashMap`s, updates only those, and builds the result's `PeriodState` from them. The record's constructor makes immutable copies (`Map.copyOf`), so neither the input state nor the returned one can be changed later.
+- **Why:** Replays carry `newState` forward purchase by purchase, and the best-card search runs `evaluate` on several cards with the same input state. If any call could change its input, those results would depend on call order.
+- **Alternatives considered:**
+  1. `with...` methods on `PeriodState` that return a new state per change (`withCapUsed(key, n)`). Not chosen: one purchase can touch several caps and milestones, so this would create a chain of intermediate objects and widen the public API for no caller need.
+  2. A public mutable builder for `PeriodState`. Not chosen: callers could keep the builder and change state after the engine returned it.
+- **Trade-off accepted:** two map copies per purchase.
+- **Revisit if:** replay profiling (F11) shows the copies matter.
+- **Assumptions to confirm:** none.
+
+### D41. The card setup window is `[open date, open date + window_days)`, and an unknown date means the milestone is skipped
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** A `CARD_SETUP_WINDOW` milestone counts a purchase only when `cardOpenedOn ≤ date < cardOpenedOn.plusDays(windowDays)`. When `cardOpenedOn` or the purchase date is null, the milestone is skipped: its counter does not change and it cannot be reached. Purchases dated before the open date do not count.
+- **Why:** D8 and plan review focus 9: the end is exclusive, and an unknown open date never pays. "First 90 days" read as 90 calendar days from opening gives a window ending on day 89 (open date = day 0), which `plusDays` with an exclusive end computes without off-by-one arithmetic.
+- **Alternatives considered:**
+  1. An inclusive end (day 90 still counts). Not chosen: the agreed design (D8) is exclusive, and an inclusive end pays one extra day in every reading of "first 90 days".
+  2. Count spend into the window counter even when the open date is unknown, and decide later. Not chosen: the counter would hold spend that may fall outside the window once the date is known, and it could not be separated again.
+- **Trade-off accepted:** a user who has not entered their open date never sees welcome milestones progress; F11 must ask for the date.
+- **Revisit if:** a card's terms count the window in statement cycles rather than days.
+- **Assumptions to confirm:** "within 90 days of card issuance" means open date + 0 to 89 days. Real terms may say "card set-up date" or "issuance", which the F2 reviewer should map to `cardOpenedOn`.
+
+### D42. A milestone-only exclusion is listed once, whether or not another rule already listed it
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** The first exclusion (list order) whose scope includes `MILESTONES` and whose `when` matches stops all milestone counting. Its key, with a zero step "Not counted towards milestones by rule emi-no-milestones", is added when it is not already in `appliedRuleKeys`.
+- **Why:** For both fixtures this is the plan's rule ("add it if it did not also exclude earn"): an exclusion that removed earn was already listed by the earn path. Checking "already listed" also covers the case where an earlier earn-only exclusion removed earn and a different exclusion removes milestones; that second exclusion is then listed too, rather than silently missing from the proof sheet.
+- **Alternatives considered:**
+  1. The plan's literal test (scope contains `EARN` means skip). Not chosen: in the case above, the milestone exclusion that did the work would not appear anywhere in the result.
+  2. List every matching exclusion. Not chosen: earn uses only the first match (Task 7), so listing others would explain rules that had no effect.
+- **Trade-off accepted:** a key check over a short list.
+- **Revisit if:** exclusions get their own `appliedRuleKeys` section.
+- **Assumptions to confirm:** none.
+
+### D43. Milestone rewards are added after caps and reported as steps, not as applied rules
+
+- **Area:** backend
+- **Decided by:** Claude (for review)
+- **Decision:** A reached milestone adds a `MilestoneReached` and an explanation step: "Milestone annual-5l reached at ₹500000 spend: bonus of 10000 points", or for a voucher "Demo Travel voucher worth ₹1500". A `Bonus` adds `toUnits(amount)` to `earned` after caps, and is neither clipped by caps nor counted in cap counters. Milestone keys are not added to `appliedRuleKeys`. Counters keep growing after a threshold is passed, and a threshold pays only on the purchase that crosses it.
+- **Why:** The plan says bonuses are never capped. Caps in bank terms limit earn rates, and a milestone bonus is a separate reward. `milestonesReached` already lists milestones for F11, and D38 keeps `appliedRuleKeys` for the rules that set the earn amount.
+- **Alternatives considered:**
+  1. Let global caps clip milestone bonuses. Not chosen: it contradicts the plan, and Demo Bank Gold's 10,000 bonus would be lost on a card with a small global cap.
+  2. Add reached milestone keys to `appliedRuleKeys`. Not chosen: the same fact would be in two lists, and a voucher would appear "applied" while adding nothing to `earned`.
+- **Trade-off accepted:** a card whose terms do cap milestone bonuses needs a new schema field (a `schema_version` change under D1).
+- **Revisit if:** real terms are found that cap milestone bonuses.
+- **Assumptions to confirm:** none.

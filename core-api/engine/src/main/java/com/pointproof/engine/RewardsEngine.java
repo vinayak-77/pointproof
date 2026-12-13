@@ -2,6 +2,7 @@ package com.pointproof.engine;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -30,27 +31,23 @@ public final class RewardsEngine {
             throw new IllegalArgumentException("Purchase amount must be positive, was " + amount.toPlainString());
         }
 
-        Exclusion exclusion = earnExclusion(rules, purchase);
-        if (exclusion != null) {
-            ExplanationStep step = new ExplanationStep(exclusion.key(),
-                    "Excluded from earn by rule " + exclusion.key() + ", so nothing is earned", 0);
-            return new RewardResult(0, rules.rewardUnit(), value(rules, 0), List.of(exclusion.key()),
-                    List.of(), List.of(), List.of(step), state);
-        }
-
         Earn earn = rules.earn();
         List<ExplanationStep> explanation = new ArrayList<>();
         List<String> appliedRuleKeys = new ArrayList<>();
         List<String> capsHit = new ArrayList<>();
         Map<String, Long> capUsed = new HashMap<>(state.capUsed());
         BigDecimal cycle = state.cycleEligibleSpend();
-        long earned;
-        BigDecimal newCycle;
+        BigDecimal newCycle = cycle;
+        long earned = 0;
 
-        if (earn.minTxnAmount() != null && amount.compareTo(earn.minTxnAmount()) < 0) {
+        Exclusion earnExclusion = firstExclusion(rules, purchase, ExclusionScope.EARN);
+        if (earnExclusion != null) {
+            // Excluded from earn: no base, accelerator or cap; cap counters and cycle spend stay as they were.
+            appliedRuleKeys.add(earnExclusion.key());
+            explanation.add(new ExplanationStep(earnExclusion.key(),
+                    "Excluded from earn by rule " + earnExclusion.key() + ", so nothing is earned", 0));
+        } else if (earn.minTxnAmount() != null && amount.compareTo(earn.minTxnAmount()) < 0) {
             // Below the minimum nothing is earned at all: no base, no accelerator, no cap counted.
-            earned = 0;
-            newCycle = cycle;
             explanation.add(new ExplanationStep(earn.key(),
                     "Below the minimum transaction of " + rupees(earn.minTxnAmount()) + ", so no base earn", 0));
         } else {
@@ -72,9 +69,64 @@ public final class RewardsEngine {
             earned = Math.addExact(capped.base(), capped.bonus());
         }
 
-        PeriodState newState = new PeriodState(capUsed, state.milestoneSpend(), newCycle, state.cardOpenedOn());
+        Map<String, BigDecimal> milestoneSpend = new HashMap<>(state.milestoneSpend());
+        List<MilestoneReached> milestonesReached = new ArrayList<>();
+        Exclusion milestoneExclusion = firstExclusion(rules, purchase, ExclusionScope.MILESTONES);
+        if (milestoneExclusion != null) {
+            // An exclusion that also removed earn is already listed; one that removes milestones only is added here.
+            if (!appliedRuleKeys.contains(milestoneExclusion.key())) {
+                appliedRuleKeys.add(milestoneExclusion.key());
+                explanation.add(new ExplanationStep(milestoneExclusion.key(),
+                        "Not counted towards milestones by rule " + milestoneExclusion.key(), 0));
+            }
+        } else {
+            for (Milestone milestone : rules.milestones()) {
+                if (!countsTowards(milestone, purchase, state.cardOpenedOn())) {
+                    continue;
+                }
+                BigDecimal before = state.milestoneSpent(milestone.key());
+                BigDecimal after = before.add(amount);
+                milestoneSpend.put(milestone.key(), after);
+                boolean reached = before.compareTo(milestone.spendThreshold()) < 0
+                        && milestone.spendThreshold().compareTo(after) <= 0;
+                if (reached) {
+                    // A bonus is paid in full: caps limit earn, not milestone rewards.
+                    long delta = milestone.reward() instanceof Bonus bonus ? rules.toUnits(bonus.amount()) : 0;
+                    earned = Math.addExact(earned, delta);
+                    milestonesReached.add(new MilestoneReached(milestone.key(), milestone.reward()));
+                    explanation.add(new ExplanationStep(milestone.key(),
+                            describeMilestone(rules, milestone, delta), delta));
+                }
+            }
+        }
+
+        PeriodState newState = new PeriodState(capUsed, milestoneSpend, newCycle, state.cardOpenedOn());
         return new RewardResult(earned, rules.rewardUnit(), value(rules, earned), appliedRuleKeys,
-                capsHit, List.of(), explanation, newState);
+                capsHit, milestonesReached, explanation, newState);
+    }
+
+    /**
+     * Whether a purchase counts towards a milestone. A card setup window milestone counts only from the card open
+     * date (inclusive) to open date + window days (exclusive), and never when the open date is unknown.
+     */
+    private static boolean countsTowards(Milestone milestone, Purchase purchase, LocalDate cardOpenedOn) {
+        if (milestone.period() != Period.CARD_SETUP_WINDOW) {
+            return true;
+        }
+        if (cardOpenedOn == null || purchase.date() == null || milestone.windowDays() == null) {
+            return false;
+        }
+        LocalDate windowEnd = cardOpenedOn.plusDays(milestone.windowDays());
+        return !purchase.date().isBefore(cardOpenedOn) && purchase.date().isBefore(windowEnd);
+    }
+
+    private static String describeMilestone(RuleSet rules, Milestone milestone, long delta) {
+        String reward = switch (milestone.reward()) {
+            case Bonus b -> "bonus of " + units(rules.rewardUnit(), delta);
+            case Voucher v -> v.description() + " worth " + rupees(v.value());
+            case Benefit b -> b.description();
+        };
+        return "Milestone " + milestone.key() + " reached at " + rupees(milestone.spendThreshold()) + " spend: " + reward;
     }
 
     /** Units earned so far for one purchase, split so that caps can remove bonus before base. */
@@ -156,10 +208,10 @@ public final class RewardsEngine {
     private record ChosenAccelerator(Accelerator accelerator, long bonus) {
     }
 
-    /** The first exclusion, in list order, that removes this purchase from earn; null if none. */
-    private static Exclusion earnExclusion(RuleSet rules, Purchase purchase) {
+    /** The first exclusion, in list order, that removes this purchase from {@code scope}; null if none. */
+    private static Exclusion firstExclusion(RuleSet rules, Purchase purchase, ExclusionScope scope) {
         for (Exclusion exclusion : rules.exclusions()) {
-            if (exclusion.excludesFrom().contains(ExclusionScope.EARN) && exclusion.when().matches(purchase)) {
+            if (exclusion.excludesFrom().contains(scope) && exclusion.when().matches(purchase)) {
                 return exclusion;
             }
         }
