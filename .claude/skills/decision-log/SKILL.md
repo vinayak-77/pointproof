@@ -57,6 +57,7 @@ Rules for the fields:
 - [ ] Every entry has two or more alternatives with project-specific reasons.
 - [ ] Every scope addition and assumption is logged.
 - [ ] The PR body and the chat report carry the one-line list.
+- [ ] Any problem hit during the task is in `docs/challenges/F<N>-<feature>.md` (format in `docs/challenges/README.md`), and the report lists it, or says "No challenges".
 
 ## Common mistakes
 

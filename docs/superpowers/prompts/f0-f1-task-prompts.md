@@ -10,6 +10,8 @@ Copy-paste prompts for the 10 tasks in [the F0 and F1 plan](../plans/2026-12-11-
 - Work on one branch for all ten tasks, for example `feat/f0-f1-foundations-engine`, and open one PR at the end (Task 10). Push earlier if you want a review.
 - If a test's expected value looks wrong, do not let the agent change the number. Bring it to the project thread: the values come from the plan and were worked out by hand.
 
+Challenges: every task also appends the problems it hit to `docs/challenges/F0-foundations.md` or `docs/challenges/F1-rewards-engine.md` (format in `docs/challenges/README.md`).
+
 Decision logs: F0 tasks (1 to 4) log in `docs/decisions/F0-foundations.md`; F1 tasks (5 to 10) append to `docs/decisions/F1-rewards-engine.md`, which already holds D1 to D12 for the schema design (agreed 2026-12-13).
 
 ---
@@ -51,6 +53,8 @@ Rules: no real secrets anywhere; no extra services beyond these three.
 
 Decisions: log every choice (image tags, volume names, healthcheck details, anything the plan left open) in docs/decisions/F0-foundations.md using the decision-log skill's entry format, with at least two alternatives each.
 
+Challenges: append any problem you hit (something broke, a confusing failure, data that did not fit, conflicting sources) to docs/challenges/F0-foundations.md, in the format from docs/challenges/README.md, continuing the numbering. If there were none, say "No challenges" in the report. Never invent one.
+
 When done: stop. Report the files changed, the verification output, then "Open assumptions" first and the one-line decision list last. Suggested commit message: chore(infra): add local Postgres, Redis and MinIO
 ```
 
@@ -86,6 +90,8 @@ Rules: constructor injection, records for DTOs, no secrets in application.yml (r
 
 Decisions: log in docs/decisions/F0-foundations.md (Spring Boot version, library versions, module layout, any deviation from the plan), entry format from the decision-log skill.
 
+Challenges: append any problem you hit (something broke, a confusing failure, data that did not fit, conflicting sources) to docs/challenges/F0-foundations.md, in the format from docs/challenges/README.md, continuing the numbering. If there were none, say "No challenges" in the report. Never invent one.
+
 When done: stop. Report files changed and test output, "Open assumptions" first, decision list last. Suggested commit: feat(core-api): add Spring Boot app and engine modules with health check
 ```
 
@@ -117,6 +123,8 @@ Rules: type hints everywhere; no LLM calls; no API keys in code.
 
 Decisions: log in docs/decisions/F0-foundations.md with the decision-log entry format (package layout, versions, anything not stated in the plan).
 
+Challenges: append any problem you hit (something broke, a confusing failure, data that did not fit, conflicting sources) to docs/challenges/F0-foundations.md, in the format from docs/challenges/README.md, continuing the numbering. If there were none, say "No challenges" in the report. Never invent one.
+
 When done: stop. Report files changed and command output, "Open assumptions" first, decision list last. Suggested commit: feat(ai-service): add FastAPI skeleton with health check
 ```
 
@@ -140,6 +148,8 @@ Do this:
 3. Tell me the exact commands to push the branch and open a draft PR so I can check that both jobs go green. Do not push yourself unless I say so.
 
 Decisions: log in docs/decisions/F0-foundations.md (action versions, caching, job split, triggers), decision-log entry format.
+
+Challenges: append any problem you hit (something broke, a confusing failure, data that did not fit, conflicting sources) to docs/challenges/F0-foundations.md, in the format from docs/challenges/README.md, continuing the numbering. If there were none, say "No challenges" in the report. Never invent one.
 
 When done: stop. Report the workflow file, "Open assumptions" first, decision list last. Remind me to protect main in GitHub settings (require a PR and both checks). Suggested commit: ci: run Java and Python checks on push and pull request
 ```
@@ -179,7 +189,9 @@ Run cd core-api && ./gradlew :engine:test --tests '*RewardRulesSchemaTest' and s
 
 Decisions: append to docs/decisions/F1-rewards-engine.md, continuing the numbering after the existing entries, in the decision-log entry format. The overall design is already decided (D1 to D12); log only the choices you make implementing it (for example how if/then is written, how conditions are defined in $defs).
 
-When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(schema): add reward rule JSON Schema with three fictional cards
+Challenges: append any problem you hit (something broke, a confusing failure, data that did not fit, conflicting sources) to docs/challenges/F1-rewards-engine.md, in the format from docs/challenges/README.md, continuing the numbering. If there were none, say "No challenges" in the report. Never invent one.
+
+When done: stop. Report, "Open assumptions" first, then challenges, decision list last. Suggested commit: feat(schema): add reward rule JSON Schema with three fictional cards
 ```
 
 ---
@@ -227,7 +239,9 @@ Do not change any expected number in a test. If you believe one is wrong, stop a
 
 Decisions: append to docs/decisions/F1-rewards-engine.md, decision-log entry format (Jackson polymorphism setup, BigDecimal division scale, where cross-field checks live, exception type).
 
-When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(engine): parse rule sets and calculate base earn
+Challenges: append any problem you hit (something broke, a confusing failure, data that did not fit, conflicting sources) to docs/challenges/F1-rewards-engine.md, in the format from docs/challenges/README.md, continuing the numbering. If there were none, say "No challenges" in the report. Never invent one.
+
+When done: stop. Report, "Open assumptions" first, then challenges, decision list last. Suggested commit: feat(engine): parse rule sets and calculate base earn
 ```
 
 ---
@@ -270,7 +284,9 @@ Hard rules: BigDecimal for money, long for units, floor fractions, no Spring, no
 
 Decisions: append to docs/decisions/F1-rewards-engine.md (where matching lives, tie-breaking, how test JSON is modified), decision-log entry format.
 
-When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(engine): match conditions, apply accelerators and exclusions
+Challenges: append any problem you hit (something broke, a confusing failure, data that did not fit, conflicting sources) to docs/challenges/F1-rewards-engine.md, in the format from docs/challenges/README.md, continuing the numbering. If there were none, say "No challenges" in the report. Never invent one.
+
+When done: stop. Report, "Open assumptions" first, then challenges, decision list last. Suggested commit: feat(engine): match conditions, apply accelerators and exclusions
 ```
 
 ---
@@ -310,7 +326,9 @@ Hard rules: units never negative, BigDecimal for money, long for units, no Sprin
 
 Decisions: append to docs/decisions/F1-rewards-engine.md (cap state updates, ordering, the above-limit case, unit conversion), decision-log entry format.
 
-When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(engine): apply linked, scoped and global caps
+Challenges: append any problem you hit (something broke, a confusing failure, data that did not fit, conflicting sources) to docs/challenges/F1-rewards-engine.md, in the format from docs/challenges/README.md, continuing the numbering. If there were none, say "No challenges" in the report. Never invent one.
+
+When done: stop. Report, "Open assumptions" first, then challenges, decision list last. Suggested commit: feat(engine): apply linked, scoped and global caps
 ```
 
 ---
@@ -353,7 +371,9 @@ Hard rules: BigDecimal for money, long for units, no Spring, no clock, immutable
 
 Decisions: append to docs/decisions/F1-rewards-engine.md (state immutability approach, milestone placement, window boundary), decision-log entry format.
 
-When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(engine): add milestones with bonus, voucher and benefit rewards
+Challenges: append any problem you hit (something broke, a confusing failure, data that did not fit, conflicting sources) to docs/challenges/F1-rewards-engine.md, in the format from docs/challenges/README.md, continuing the numbering. If there were none, say "No challenges" in the report. Never invent one.
+
+When done: stop. Report, "Open assumptions" first, then challenges, decision list last. Suggested commit: feat(engine): add milestones with bonus, voucher and benefit rewards
 ```
 
 ---
@@ -388,5 +408,7 @@ Then:
 
 Decisions: append to docs/decisions/F1-rewards-engine.md, decision-log entry format.
 
-When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: test(engine): add property tests for engine invariants
+Challenges: append any problem you hit (something broke, a confusing failure, data that did not fit, conflicting sources) to docs/challenges/F1-rewards-engine.md, in the format from docs/challenges/README.md, continuing the numbering. If there were none, say "No challenges" in the report. Never invent one.
+
+When done: stop. Report, "Open assumptions" first, then challenges, decision list last. Suggested commit: test(engine): add property tests for engine invariants
 ```
