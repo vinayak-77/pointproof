@@ -89,10 +89,10 @@ flowchart LR
 - When I run `uv run uvicorn app.main:app`, then `GET /health` returns `200` with `{"status":"ok"}`.
 - `uv run ruff check .`, `uv run ruff format --check .` and `uv run pytest` pass.
 
-**F0-S4 Reward rule schema.** As both services I want one JSON Schema for reward rules so that extraction output and the engine agree.
-- `schema/reward-rules.schema.json` (JSON Schema 2020-12) can express earn rate and rounding mode, category multipliers, caps (period, points limit, applies to bonus or total), exclusions, milestones, redemption values, and annual fee and waiver spend. Every rule object has a unique `key`.
-- Given `schema/examples/demo-bank-gold.json`, when validated, then it passes. Given a copy with a multiplier `factor` of 0 or a missing `key`, then it fails.
-- Vinayak reviews the schema against the published terms of his Regalia Gold and Live+ cards and confirms both can be expressed, or the schema is changed until they can.
+**F0-S4 Reward rule schema.** As both services I want one generic JSON Schema for reward rules so that extraction output and the engine agree, and a new card is new data rather than a schema change.
+- `schema/reward-rules.schema.json` (JSON Schema 2020-12) composes every card from four building blocks: **conditions** (category, merchant, channel, international, minimum amount, with one level of `any` and `not`), **earn** (base rate as points per amount or percent, with rounding and minimum transaction amount, plus accelerators as a multiplier or percent), **caps** (limit per statement cycle, month, quarter or card year, bonus only or total, linked to an accelerator, scoped by a condition, or global) and **milestones** (spend per period or card setup window, rewarding a bonus, voucher or benefit). It also holds exclusions (from earn, milestones or both), redemption values and limits, fees and waiver, points validity, and `not_modelled` quotes. Every rule object has a unique `key`.
+- Given the three fictional examples in `schema/examples/` (points, points with cycle rounding, percent cashback), when validated, then they pass. Given a copy with an accelerator `factor` of 0, a missing `key`, an unknown field, an empty condition or nested `any`, then it fails.
+- The real terms of HDFC Regalia Gold and HSBC Live+ have been checked against the schema: every reward rule they state either fits the blocks or is deliberately out of scope ([check](../superpowers/specs/2026-12-13-schema-real-card-check.md)).
 
 **F0-S5 Continuous integration.** As a developer I want CI on every push and pull request so that broken code never reaches main.
 - GitHub Actions runs `./gradlew test` for core-api, and `uv run ruff check .`, `uv run ruff format --check .` and `uv run pytest` for ai-service, on every push and pull request.
@@ -105,39 +105,45 @@ flowchart LR
 **Why:** the one rule that matters most. Every rupee, point and percentage a user sees comes from here, so it must be exact and proven before anything depends on it.
 **Depends on:** F0. **Estimate:** 1 week. **Detailed plan:** same as F0.
 
-**Flow (system):** the caller loads a published rule set → builds a `Purchase` (category, amount, date, channel) and the current `PeriodState` → calls `RewardsEngine.evaluate` → gets a `RewardResult` with points, rupee value per redemption type, rules applied, caps hit, an explanation per step, and the new state.
+**Flow (system):** the caller loads a published rule set → builds a `Purchase` (category, amount, date, channel) and the current `PeriodState` → calls `RewardsEngine.evaluate` → gets a `RewardResult` with points or cashback, milestones reached, rupee value per redemption type, rules applied, caps hit, an explanation per step, and the new state.
 
 **F1-S1 Base earn.** As a user I want base points calculated exactly as the card terms say so that I can trust the number.
 - Given `demo-bank-gold` (4 points per ₹150, floor per transaction), when I spend ₹1,500 on `shopping`, then I earn 40 points, worth ₹8.00 as statement credit and ₹20.00 on flights.
 - Given the same card, ₹149 earns 0 points, ₹299 earns 4, and ₹1,499.99 earns 36.
 - Given `demo-cashback` (1 point per ₹100, rounded on the cycle total) with ₹150 already spent this cycle, when I spend ₹99, then I earn 1 point.
 
-**F1-S2 Category multipliers.** As a user I want accelerated categories applied so that I see the real benefit of the right card.
+**F1-S2 Accelerators.** As a user I want accelerated categories and merchants applied so that I see the real benefit of the right card.
 - Given `demo-bank-gold` (dining 5x), when I spend ₹1,500 on `dining`, then I earn 200 points (40 base + 160 bonus), and `appliedRuleKeys` contains `base` and `dining-5x`.
-- Given a category no rule mentions, then only base earn applies.
-- When two multipliers match, only the one with the highest factor applies.
+- Given the same card (10x at merchants `demo-style` and `demo-mart`), ₹1,500 at `demo-style` earns 400.
+- Given a category or merchant no rule mentions, then only base earn applies.
+- When two accelerators match, only the one with the largest bonus applies.
+- Given `demo-percent-back` (1% base, 10% on dining, food delivery and groceries except at `demo-mart`), ₹2,000 on dining earns ₹200.00, and ₹2,000 on groceries at `demo-mart` earns ₹20.00.
 
-**F1-S3 Exclusions.** As a user I want excluded spends to show zero with the reason so that I am never told I earned points I did not.
+**F1-S3 Exclusions and minimum spend.** As a user I want excluded spends to show zero with the reason so that I am never told I earned points I did not.
 - Given `demo-bank-gold`, when I spend ₹2,000 on `fuel`, then I earn 0 points and the explanation names rule `no-fuel`.
 - Given a category that is both excluded and accelerated, then the exclusion wins.
-- Excluded spend does not count towards milestones.
+- Spend excluded from milestones does not count towards milestones (`emi` on `demo-bank-gold` still earns base points). Spend excluded from earn only (international on `demo-percent-back`) earns nothing but still counts.
+- Given `demo-percent-back` (minimum ₹100), ₹99 earns nothing, even in an accelerated category.
 
 **F1-S4 Caps.** As a user I want caps applied and shown so that I know when a card stops paying.
 - Given `demo-bank-gold` with 2,340 bonus points already earned against `dining-cap` (2,500 per cycle, bonus only), when I spend ₹1,500 on dining, then I earn 200 points and `capsHit` is empty.
 - With 2,400 already earned, the same purchase earns 140 (bonus clipped to 100) and `capsHit` is `["dining-cap"]`.
 - With 2,500 or more already earned, it earns 40 and `capsHit` is `["dining-cap"]`. Points are never negative.
 - Given `demo-cashback` with `online-cap` (1,500 per cycle, applies to total) and 1,450 used, when I spend ₹2,000 on `online_shopping` (5x), then I earn 50.
-- A cap that no multiplier names is global: given `demo-cashback` with `monthly-cap` (5,000 per calendar month, total) and 4,990 used, when I spend ₹2,000 on `groceries`, then I earn 10.
+- A cap that no accelerator names and that has no condition is global: given `demo-cashback` with `monthly-cap` (5,000 per calendar month, total) and 4,990 used, when I spend ₹2,000 on `groceries`, then I earn 10.
+- Given `demo-percent-back` with `everyday-cap` (₹1,000 a month, bonus only) and ₹950 used, ₹2,000 on dining earns ₹70.00; once the cap is full, it earns the 1% base, ₹20.00.
+- A cap with its own condition applies only to matching spend: `insurance-cap` (₹200 a month, total) with ₹150 used gives ₹50.00 on ₹30,000 of insurance and does not touch shopping.
 
-**F1-S5 Milestones.** As a user I want milestone bonuses added at the right moment so that projections are correct.
+**F1-S5 Milestones.** As a user I want milestone rewards added at the right moment so that projections are correct.
 - Given `demo-bank-gold` with ₹4,99,000 spent this card year, when I spend ₹1,500 on shopping, then I earn 40 + 10,000 points and the explanation names `annual-5l`.
 - Given ₹5,00,500 already spent, a further purchase earns no milestone bonus.
+- A voucher or benefit milestone (₹1,500 voucher at ₹1,50,000 in a quarter; a welcome benefit at ₹50,000 within 90 days of card setup) is reported in `milestonesReached` and adds no points. The 90-day window ends exclusively, and without a card open date it never pays.
 
 **F1-S6 Explanations and state.** As every caller I want an explanation per step and the updated state so that answers can cite rules and replays carry caps forward.
 - Every `ExplanationStep` has a rule key that exists in the rule set.
-- `newState` adds this purchase's capped points to each cap counter, and its eligible spend to each milestone counter and the cycle total. The input state is not modified.
+- `newState` adds this purchase's capped units (points, or paise of cashback) to each cap counter, and its eligible spend to each milestone counter and the cycle total. The input state is not modified.
 - Given an amount of zero or less, `evaluate` throws `IllegalArgumentException`.
-- Property tests: for any purchase, points are never negative, excluded categories always earn 0, and no cap counter in `newState` exceeds its limit.
+- Property tests: for any purchase on any of the three cards, earnings are never negative, earn-excluded spend earns only milestone bonuses, no cap counter in `newState` exceeds its limit, and explanation deltas sum to the result.
 
 ---
 
@@ -170,7 +176,7 @@ flowchart LR
 **F2-S4 Validation.** As an admin I want code to catch bad extractions before I see them so that review time goes on judgement, not typos.
 - Schema check: invalid JSON or a schema mismatch marks the draft `rejected_by_validation`, with the error.
 - Quote check: each quote must appear verbatim in the normalised source text, ignoring whitespace. A miss creates a `review_item` with issue `quote_mismatch`.
-- Sanity checks: multipliers between 1 and 20, caps and earn amounts positive, and no category both excluded and accelerated. A failure creates a `review_item` with issue `low_confidence`.
+- Sanity checks: accelerator multipliers between 1 and 20 and percents at most 25, caps and earn amounts positive, no category both excluded and accelerated, and every `not_modelled` entry quoted verbatim. A failure creates a `review_item` with issue `low_confidence`.
 
 **F2-S5 Review queue.** As an admin I want to review each rule beside its source so that only correct rules are published.
 - A minimal admin page, behind the admin role, lists drafts with open items. Each rule shows its quote highlighted in the source text.

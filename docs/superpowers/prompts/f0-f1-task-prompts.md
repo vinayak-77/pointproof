@@ -10,7 +10,7 @@ Copy-paste prompts for the 10 tasks in [the F0 and F1 plan](../plans/2026-12-11-
 - Work on one branch for all ten tasks, for example `feat/f0-f1-foundations-engine`, and open one PR at the end (Task 10). Push earlier if you want a review.
 - If a test's expected value looks wrong, do not let the agent change the number. Bring it to the project thread: the values come from the plan and were worked out by hand.
 
-Decision logs: F0 tasks (1 to 4) log in `docs/decisions/F0-foundations.md`; F1 tasks (5 to 10) log in `docs/decisions/F1-rewards-engine.md`.
+Decision logs: F0 tasks (1 to 4) log in `docs/decisions/F0-foundations.md`; F1 tasks (5 to 10) append to `docs/decisions/F1-rewards-engine.md`, which already holds D1 to D12 for the schema design (agreed 2026-12-13).
 
 ---
 
@@ -149,43 +149,37 @@ When done: stop. Report the workflow file, "Open assumptions" first, decision li
 ## Task 5: Reward rule schema and fixtures
 
 ```text
-You are working in the PointProof repo. core-api/ exists with an :engine module (plain Java 21, JUnit 5, AssertJ, jqwik, networknt json-schema-validator; the test task sets the system property schemaDir to the repo's schema/ folder).
+You are working in the PointProof repo. core-api/ exists with an :engine module (plain Java 21, JUnit, AssertJ, jqwik, networknt json-schema-validator; the test task sets the system property schemaDir to the repo's schema/ folder).
 
-Read first, and follow them: CLAUDE.md, .claude/skills/decision-log/SKILL.md, "Task 5" in docs/superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md, and the "Data model" section of docs/design/solution-design.md. Work on Task 5 only.
+Read first, and follow them: CLAUDE.md, .claude/skills/decision-log/SKILL.md, "Task 5" in docs/superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md (the schema table and the three fixture JSON files are there), docs/decisions/F1-rewards-engine.md (D1 to D12 explain the schema design) and the "Data model" section of docs/design/solution-design.md. Work on Task 5 only.
 
-Goal: schema/reward-rules.schema.json is the single source of truth for a card's reward rules, with two FICTIONAL example cards that later become the engine's test fixtures. Never use real card terms from memory.
+Goal: schema/reward-rules.schema.json is the single source of truth for a card's reward rules. It is GENERIC: every card is composed from four building blocks, so a new card is new data, never a new field.
+1. Condition ("when"): categories, merchants, channels, international, min_amount; fields are ANDed; optional "any" (list of leaves, one must match) and "not" (one leaf that must not match); one level of nesting only.
+2. Earn: base "earn" (points_per_amount or percent, with rounding and optional min_txn_amount) and "accelerators" (a condition plus a multiplier or percent, optionally linked to a cap).
+3. Cap: limit per reset period (statement_cycle, calendar_month, calendar_quarter, card_year), bonus_only or total, linked to an accelerator, or scoped by its own "when", or global.
+4. Milestone: spend threshold per period (or card_setup_window with window_days) with a reward that is a bonus, a voucher or a benefit.
+Plus: reward_unit (points or cashback in rupees), exclusions with excludes_from (earn, milestones; absent means both), redemption (required for points cards), fees, points_validity_months, and not_modelled (quotes the blocks cannot express; never calculated).
 
-Schema (JSON Schema 2020-12; additionalProperties: false on every object; every rule object requires key matching ^[a-z0-9][a-z0-9-]*$; snake_case field names):
-- card: string, required
-- version: integer >= 1, required
-- currency: const "INR", required
-- earn (required): {key, points: integer > 0, per_amount: number > 0, rounding: "floor_per_txn" | "floor_on_cycle_total"}
-- multipliers: array of {key, categories: [category] minItems 1, factor: number > 0, cap?: string}
-- caps: array of {key, limit_points: integer > 0, period, applies_to: "bonus_only" | "total"}
-  Put this in the caps description: a cap named by a multiplier's cap applies only to purchases that multiplier matches; a cap no multiplier names is GLOBAL and applies to every earning purchase.
-- exclusions: array of {key, categories: [category] minItems 1}
-- milestones: array of {key, spend_threshold: number > 0, period, bonus_points: integer > 0}
-- redemption (required, minItems 1): array of {key, type: "statement_credit" | "partner_portal" | "air_miles" | "vouchers" | "cashback", value_per_point: number > 0}
-- fees: {key, annual_fee: number >= 0, waiver_spend: number > 0 or null}
-- $defs/period: "statement_cycle" | "calendar_month" | "card_year"
-- $defs/category: dining, groceries, online_shopping, shopping, travel, flights, hotels, fuel, rent, wallet_load, utilities, government, insurance, education, emi, entertainment, other
-
-Fixtures:
-- schema/examples/demo-bank-gold.json: card demo-bank-gold, version 1; earn key base, 4 points per 150, floor_per_txn; multiplier dining-5x, [dining], factor 5, cap dining-cap; cap dining-cap 2500, statement_cycle, bonus_only; exclusion no-fuel [fuel, rent, wallet_load]; milestone annual-5l, 500000, card_year, 10000; redemption cash statement_credit 0.20 and flights partner_portal 0.50; fees key fees, annual_fee 2500, waiver_spend 300000. It must match the design doc's example.
-- schema/examples/demo-cashback.json: card demo-cashback, version 1; earn base 1 point per 100, floor_on_cycle_total; multiplier online-5x [online_shopping] factor 5 cap online-cap; caps online-cap 1500 statement_cycle total, and monthly-cap 5000 calendar_month total (global, named by no multiplier); exclusion no-fuel-rent [fuel, rent, wallet_load]; no milestones; redemption cash cashback 1.00; fees annual_fee 999, waiver_spend 200000.
+Rules: JSON Schema 2020-12; additionalProperties: false on every object; keys match ^[a-z0-9][a-z0-9-]*$; snake_case; schema_version const 2. Write the condition semantics and the cap scope rule from the plan into the schema's description fields. Copy the three fixtures (demo-bank-gold, demo-cashback, demo-percent-back) EXACTLY from the plan. They are fictional; never use real card terms from memory.
 
 Test first, in core-api/engine/src/test/java/com/pointproof/engine/:
-- Fixtures.java: Fixtures.schemaDir(): Path from System.getProperty("schemaDir"); Fixtures.read(String fileName): String reading from schema/examples/.
-- RewardRulesSchemaTest.java, validating with networknt against schema/reward-rules.schema.json:
-  demoBankGoldIsValid and demoCashbackIsValid: zero errors.
-  multiplierFactorZeroIsRejected: gold with multipliers[0].factor = 0 gives at least one error.
-  ruleWithoutKeyIsRejected: gold with earn.key removed gives at least one error.
-  unknownCategoryIsRejected: exclusions[0].categories = ["petrol"] gives at least one error.
-Run cd core-api && ./gradlew :engine:test --tests '*RewardRulesSchemaTest' and show it FAIL, then write the schema and fixtures, run again: 5 PASS.
+- Fixtures.java: schemaDir(): Path from System.getProperty("schemaDir"); read(String fileName): String reading from schema/examples/.
+- RewardRulesSchemaTest.java (networknt against the schema; modify fixture JSON with Jackson's tree model):
+  demoBankGoldIsValid, demoCashbackIsValid, demoPercentBackIsValid: zero errors.
+  multiplierFactorZeroIsRejected: gold accelerators[0].earn.factor = 0.
+  ruleWithoutKeyIsRejected: gold with earn.key removed.
+  unknownCategoryIsRejected: gold exclusions[0].when.categories = ["petrol"].
+  unknownFieldIsRejected: gold earn.bonus = 1 added.
+  emptyConditionIsRejected: gold exclusions[0].when = {}.
+  nestedAnyIsRejected: gold accelerators[0].when = {"any": [{"any": [{"categories": ["dining"]}]}]}.
+  windowWithoutDaysIsRejected: gold milestones[2].window_days removed.
+  pointsCardWithoutRedemptionIsRejected: gold with redemption removed.
+  Each "Rejected" test expects at least one error.
+Run cd core-api && ./gradlew :engine:test --tests '*RewardRulesSchemaTest' and show it FAIL, then write the schema and fixtures, run again: 11 PASS.
 
-Decisions: log in docs/decisions/F1-rewards-engine.md (create it with heading "# F1 Rewards engine: decisions"), entry format from the decision-log skill. Schema shape choices matter here: list them all.
+Decisions: append to docs/decisions/F1-rewards-engine.md, continuing the numbering after the existing entries, in the decision-log entry format. The overall design is already decided (D1 to D12); log only the choices you make implementing it (for example how if/then is written, how conditions are defined in $defs).
 
-When done: stop. Report, "Open assumptions" first, decision list last. Remind me to check the schema against the public terms pages of two of my real cards and note in the PR whether each rule fits. Suggested commit: feat(schema): add reward rule JSON Schema with two fictional cards
+When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(schema): add reward rule JSON Schema with three fictional cards
 ```
 
 ---
@@ -193,76 +187,90 @@ When done: stop. Report, "Open assumptions" first, decision list last. Remind me
 ## Task 6: Engine model, parser and base earn
 
 ```text
-You are working in the PointProof repo. The :engine module in core-api/ has the schema tests passing, with fixtures schema/examples/demo-bank-gold.json and demo-cashback.json.
+You are working in the PointProof repo. The :engine module in core-api/ has the schema tests passing, with three fictional fixtures in schema/examples/.
 
-Read first, and follow them: CLAUDE.md, .claude/skills/decision-log/SKILL.md, "Task 6" in docs/superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md, and the "Rewards engine" section of docs/design/solution-design.md. Work on Task 6 only.
+Read first, and follow them: CLAUDE.md, .claude/skills/decision-log/SKILL.md, "Task 6" in docs/superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md (it lists every enum, record and sealed interface with exact signatures), and the "Rewards engine" section of docs/design/solution-design.md. Work on Task 6 only.
 
-Hard rules: package com.pointproof.engine; no Spring, no database, never read the current time; money is BigDecimal rupees, never double or float; points are long and fractional points are floored; records for data types.
+Hard rules: package com.pointproof.engine; no Spring, no database, never read the current time; money is BigDecimal rupees, never double or float; records for data; sealed interfaces for EarnRate (PointsPerAmount, Percent), Boost (Multiplier, Percent) and MilestoneReward (Bonus, Voucher, Benefit).
 
-Build these (in engine/src/main/java/com/pointproof/engine/):
-- enums: Category (values match the schema's category list, serialised lower snake case), Rounding {FLOOR_PER_TXN, FLOOR_ON_CYCLE_TOTAL}, Period {STATEMENT_CYCLE, CALENDAR_MONTH, CARD_YEAR}, CapScope {BONUS_ONLY, TOTAL}, RedemptionType, Channel {ONLINE, OFFLINE, UPI}
-- records: Earn(String key, int points, BigDecimal perAmount, Rounding rounding); Multiplier(String key, Set<Category> categories, BigDecimal factor, String capKey nullable); Cap(String key, long limitPoints, Period period, CapScope appliesTo); Exclusion(String key, Set<Category> categories); Milestone(String key, BigDecimal spendThreshold, Period period, long bonusPoints); Redemption(String key, RedemptionType type, BigDecimal valuePerPoint); Fees(String key, BigDecimal annualFee, BigDecimal waiverSpend nullable); RuleSet(String card, int version, Earn earn, List<Multiplier> multipliers, List<Cap> caps, List<Exclusion> exclusions, List<Milestone> milestones, List<Redemption> redemption, Fees fees), absent lists become empty lists
-- RuleSetParser.parse(String json): RuleSet. Validate against the schema FIRST; on errors throw InvalidRuleSetException (unchecked) listing them; then map with Jackson using snake_case naming.
-- Purchase(Category category, String merchantNorm, BigDecimal amount, LocalDate date, Channel channel)
-- PeriodState(Map<String, Long> capPointsUsed, Map<String, BigDecimal> milestoneSpend, BigDecimal cycleEligibleSpend): static empty(); capUsed(key) returns 0 if absent; milestoneSpent(key) returns 0 if absent; maps copied immutably.
-- ExplanationStep(String ruleKey, String description, long pointsDelta)
-- RewardResult(long points, Map<String, BigDecimal> valueByRedemption, List<String> appliedRuleKeys, List<String> capsHit, List<ExplanationStep> explanation, PeriodState newState)
-- RewardsEngine: final, stateless, public RewardResult evaluate(RuleSet rules, Purchase purchase, PeriodState state)
+Units: the engine counts whole units, points on a points card and paise on a cashback card. earned, explanation deltas and cap counters are units; RuleSet.toUnits converts a limit or bonus written in the card's reward unit. Value: points cards get earned x valuePerPoint per redemption (scale 2, HALF_UP); cashback cards get exactly one entry, cashback = earned / 100.
+
+RuleSetParser.parse(json): validate against the schema first, then these cross-field checks, and throw InvalidRuleSetException (unchecked) listing every error with the offending key: keys unique across the rule set; an accelerator's cap names an existing cap that has no "when"; percent earn only on cashback cards and points_per_amount only on points cards; on points cards, cap limit and bonus amount are whole numbers. Map with Jackson (snake_case, "type"-based polymorphism).
 
 In this task, evaluate does base earn and value only:
-- FLOOR_PER_TXN: floor(amount / perAmount) x points
-- FLOOR_ON_CYCLE_TOTAL: (floor((cycle + amount) / perAmount) - floor(cycle / perAmount)) x points, where cycle = state.cycleEligibleSpend
-- value per redemption = points x valuePerPoint, scale 2, RoundingMode.HALF_UP
-- one explanation step "base" with the base points; newState.cycleEligibleSpend = old + amount
+- below earn.minTxnAmount: base 0, explanation step "base" saying so
+- PointsPerAmount FLOOR_PER_TXN: floor(amount / perAmount) x points
+- PointsPerAmount FLOOR_ON_CYCLE_TOTAL: (floor((cycle + amount) / perAmount) - floor(cycle / perAmount)) x points, cycle = state.cycleEligibleSpend
+- Percent FLOOR_PER_TXN: floor(amount x percent) paise; FLOOR_ON_CYCLE_TOTAL: floor((cycle + amount) x percent) - floor(cycle x percent)
+- explanation step "base" with the base units; newState.cycleEligibleSpend = old + amount if the minimum was met, else unchanged
 - amount <= 0 throws IllegalArgumentException
 
-Tests first. Add to Fixtures: gold(), cashback() (parse the example files) and purchase(Category c, String amount) with date 2027-01-15 and channel ONLINE.
+Tests first. Fixtures: gold(), cashback(), percentBack(); purchase(Category, String amount) with merchant "demo-merchant", date 2027-01-15, ONLINE, domestic; purchaseAt(Category, String amount, String merchant); international(Category, String amount).
 RuleSetParserTest:
-- parsesDemoBankGold: card "demo-bank-gold", earn.points 4, earn.perAmount equals 150, one multiplier with factor 5 and capKey "dining-cap", two redemptions
-- rejectsInvalidJson: gold with factor 0 throws InvalidRuleSetException
-BaseEarnTest (gold(), empty state unless stated; compare BigDecimal with isEqualByComparingTo):
-- shopping1500Earns40: 40 points; cash 8.00, flights 20.00
-- belowOneBlockEarnsZero: Rs 149 gives 0
-- flooredPerTransaction: Rs 299 gives 4
-- paiseAreFlooredNotRounded: Rs 1499.99 gives 36
-- cycleTotalRounding: cashback(), state cycleEligibleSpend 150, Rs 99 groceries gives 1
-- nonPositiveAmountThrows: Rs 0 and Rs -10 throw IllegalArgumentException
-Run ./gradlew :engine:test --tests '*RuleSetParserTest' --tests '*BaseEarnTest': show FAIL, implement, then 8 PASS. Then ./gradlew :engine:test: all pass.
+- parsesDemoBankGold: card "demo-bank-gold", POINTS, earn.rate PointsPerAmount(4, 150), two accelerators (first dining-5x, Multiplier factor 5, capKey "dining-cap"), two redemptions, three milestones (third: windowDays 90, Benefit), pointsValidityMonths 24
+- parsesDemoPercentBack: CASHBACK, earn.rate Percent(1), minTxnAmount 100, accelerator when.not.merchants {"demo-mart"}, caps[1].when.categories {INSURANCE}, exclusions[1].excludesFrom {EARN}, one notModelled
+- rejectsInvalidJson (factor 0), rejectsUnknownCapReference (accelerators[0].cap = "no-such-cap", message contains it), rejectsDuplicateKeys (caps[0].key = "base"), rejectsConditionOnLinkedCap (caps[0].when = {"categories": ["dining"]}), rejectsPercentOnPointsCard (accelerators[0].earn = {"type": "percent", "percent": 10}), rejectsFractionalPointsLimit (caps[0].limit = 2500.5): all throw InvalidRuleSetException
+BaseEarnTest (empty state; BigDecimal with isEqualByComparingTo):
+- shopping1500Earns40: gold, 40, POINTS; cash 8.00, flights 20.00
+- belowOneBlockEarnsZero: gold Rs 149 gives 0
+- flooredPerTransaction: gold Rs 299 gives 4
+- paiseAreFlooredNotRounded: gold Rs 1499.99 gives 36
+- cycleTotalRounding: cashback, cycleEligibleSpend 150, Rs 99 groceries gives 1
+- percentBaseEarn: percentBack Rs 2,000 shopping gives 2000, CASHBACK, valueByRedemption exactly {cashback: 20.00}
+- percentFloorsToWholePaise: percentBack Rs 1,234.56 shopping gives 1234
+- belowMinimumTransactionEarnsZero: percentBack Rs 99 shopping gives 0; only step "base", delta 0, description names the Rs 100 minimum
+- exactlyMinimumTransactionEarns: percentBack Rs 100 shopping gives 100
+- nonPositiveAmountThrows: Rs 0 and Rs -10
+Run ./gradlew :engine:test --tests '*RuleSetParserTest' --tests '*BaseEarnTest': show FAIL, implement, then 18 PASS. Then ./gradlew :engine:test: all pass.
 
 Do not change any expected number in a test. If you believe one is wrong, stop and explain why.
 
-Decisions: log in docs/decisions/F1-rewards-engine.md, decision-log entry format (record vs class choices, BigDecimal division scale, parser design, exception type).
+Decisions: append to docs/decisions/F1-rewards-engine.md, decision-log entry format (Jackson polymorphism setup, BigDecimal division scale, where cross-field checks live, exception type).
 
 When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(engine): parse rule sets and calculate base earn
 ```
 
 ---
 
-## Task 7: Multipliers and exclusions
+## Task 7: Conditions, accelerators and exclusions
 
 ```text
 You are working in the PointProof repo. The rewards engine in core-api/engine (package com.pointproof.engine) parses rule sets and calculates base earn, with tests passing.
 
 Read first, and follow them: CLAUDE.md, .claude/skills/decision-log/SKILL.md, "Task 7" in docs/superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md, and the "Rewards engine" section of docs/design/solution-design.md. Work on Task 7 only.
 
-Behaviour to add to RewardsEngine.evaluate:
-1. Exclusions first: if the purchase category is in any exclusion, return 0 points immediately. appliedRuleKeys is exactly [the exclusion key]; the explanation has one step with that key and delta 0; newState equals the input state (excluded spend changes nothing).
-2. Then multipliers: among multipliers whose categories include the purchase category, pick the highest factor (ties: first in list). bonus = floor(base x (factor - 1)). Add an explanation step with the multiplier key and the bonus as delta; appliedRuleKeys = [base, multiplierKey].
+Behaviour to add:
+1. Condition.matches(purchase): every field present must match (AND); empty fields match everything; if "any" is non-empty, at least one leaf must match; if "not" is set, it must not match; minAmount is inclusive; merchants compare exactly.
+2. Earn exclusion first: the first exclusion (list order) whose excludesFrom has EARN and whose when matches. Then earned 0, appliedRuleKeys exactly [its key], one explanation step with its key and delta 0, cap counters and cycleEligibleSpend unchanged.
+3. A purchase below earn.minTxnAmount earns nothing: skip accelerators (and, from Task 8, caps).
+4. Accelerators: for each matching one, Multiplier bonus = floor(base x (factor - 1)); Percent bonus = floor(amount x percent) - base (always per transaction). Ignore bonuses <= 0. Choose the largest bonus (ties: first in list). Step with its key and bonus; appliedRuleKeys = [base, key].
 
-Tests first, in MultiplierAndExclusionTest (empty state):
-- dining1500OnGoldEarns200: 200 points; appliedRuleKeys contains exactly "base", "dining-5x"; explanation has "dining-5x" with delta 160
+Tests first.
+ConditionTest (hand-built Conditions):
+- emptyFieldsMatchEverything: only international = false matches domestic, not international
+- fieldsAreAnded: categories {DINING} + channels {OFFLINE} does not match an ONLINE dining purchase
+- anyNeedsOneLeaf: any [{categories {DINING}}, {merchants {"demo-mart"}}] matches groceries at demo-mart, not groceries at demo-merchant
+- notExcludes: categories {GROCERIES}, not {merchants {"demo-mart"}} matches groceries at demo-merchant, not at demo-mart
+- minAmountIsInclusive: minAmount 500 matches Rs 500, not Rs 499.99
+AcceleratorAndExclusionTest (empty state):
+- dining1500OnGoldEarns200: 200; appliedRuleKeys exactly base, dining-5x; step dining-5x delta 160
 - unmentionedCategoryGetsBaseOnly: travel Rs 1,500 on gold gives 40
-- highestFactorWins: gold's JSON plus a second multiplier dining-3x (factor 3, [dining], no cap); dining Rs 1,500 gives 200 and appliedRuleKeys lacks "dining-3x"
-- fuelIsExcluded: Rs 2,000 fuel on gold gives 0; only explanation step is "no-fuel" with delta 0; appliedRuleKeys is ["no-fuel"]
-- exclusionBeatsMultiplier: gold's JSON with "dining" added to no-fuel's categories; dining Rs 1,500 gives 0 (build this JSON in the test; the schema allows it)
-- excludedSpendLeavesStateUnchanged: fuel Rs 2,000 with a non-empty state; newState equals the input state
-Run ./gradlew :engine:test --tests '*MultiplierAndExclusionTest': show FAIL, implement, 6 PASS. Then ./gradlew :engine:test: all pass.
+- merchantAccelerator: gold Rs 1,500 shopping at demo-style gives 400; appliedRuleKeys base, partner-10x
+- largestBonusWinsAcrossCategoryAndMerchant: gold Rs 1,500 dining at demo-mart gives 400; no dining-5x
+- highestFactorWins: gold JSON plus accelerator dining-3x ([dining], factor 3, no cap); dining Rs 1,500 gives 200, no dining-3x
+- percentAccelerator: percentBack Rs 2,000 dining gives 20000; steps base 2000 and everyday-10pct 18000
+- excludedMerchantFallsBackToBase: percentBack Rs 2,000 groceries at demo-mart gives 2000; appliedRuleKeys ["base"]
+- fuelIsExcluded: gold Rs 2,000 fuel gives 0; only step no-fuel delta 0; appliedRuleKeys ["no-fuel"]
+- exclusionBeatsAccelerator: gold JSON with dining added to no-fuel; dining Rs 1,500 gives 0
+- internationalIsExcludedFromEarn: percentBack international(SHOPPING, "5000") gives 0; appliedRuleKeys ["no-international"]
+- excludedSpendLeavesStateUnchanged: gold fuel Rs 2,000 with a non-empty state; newState equals input
+Run ./gradlew :engine:test --tests '*ConditionTest' --tests '*AcceleratorAndExclusionTest': show FAIL, implement, 16 PASS. Then ./gradlew :engine:test: all pass.
 
-Hard rules: BigDecimal for money, long for points, floor fractional points, no Spring, no clock. Do not change any expected number; if one looks wrong, stop and explain.
+Hard rules: BigDecimal for money, long for units, floor fractions, no Spring, no clock. Do not change any expected number; if one looks wrong, stop and explain.
 
-Decisions: log in docs/decisions/F1-rewards-engine.md (tie-breaking, where exclusion lives, how JSON is modified in tests), decision-log entry format.
+Decisions: append to docs/decisions/F1-rewards-engine.md (where matching lives, tie-breaking, how test JSON is modified), decision-log entry format.
 
-When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(engine): apply category multipliers and exclusions
+When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(engine): match conditions, apply accelerators and exclusions
 ```
 
 ---
@@ -270,34 +278,39 @@ When done: stop. Report, "Open assumptions" first, decision list last. Suggested
 ## Task 8: Caps
 
 ```text
-You are working in the PointProof repo. The rewards engine in core-api/engine handles base earn, multipliers and exclusions, with tests passing.
+You are working in the PointProof repo. The rewards engine in core-api/engine handles conditions, base earn, accelerators and exclusions, with tests passing.
 
 Read first, and follow them: CLAUDE.md, .claude/skills/decision-log/SKILL.md, "Task 8" in docs/superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md, and the "Rewards engine" section of docs/design/solution-design.md. Work on Task 8 only.
 
 Cap rules (fixed order):
-1. First the cap named by the chosen multiplier's capKey (if any), then every GLOBAL cap (a cap no multiplier names) in list order.
-2. headroom = max(0, limit - used), where used = state.capUsed(key). Never negative.
-3. BONUS_ONLY: clip the bonus to headroom. TOTAL: clip base + bonus to headroom, removing bonus before base.
-4. Add the points counted under the cap to newState capPointsUsed[key]. If used was already above the limit, it stays unchanged.
-5. A cap goes in capsHit only if it removed points. Each clipping cap adds an explanation step with a negative delta.
+1. First the cap named by the CHOSEN accelerator (if any). Then, in list order, every cap no accelerator names whose "when" matches the purchase (no "when" = global). Caps named by an accelerator that was not chosen are skipped.
+2. limitUnits = rules.toUnits(limit) (rupees x 100 on cashback cards); headroom = max(0, limitUnits - state.capUsed(key)). Never negative.
+3. BONUS_ONLY clips the bonus; TOTAL clips base + bonus, removing bonus before base.
+4. Add the units counted under the cap to newState capUsed[key]. If used was already above the limit, it stays unchanged.
+5. A cap is in capsHit only if it removed units; each clipping cap adds a step with a negative delta.
 
-Tests first, in CapTest (gold(), dining Rs 1,500 unless stated; state with capPointsUsed only):
-- belowCapUnclipped: dining-cap used 2,340 gives 200; capsHit empty; newState.capUsed("dining-cap") == 2500
-- partlyClipped: used 2,400 gives 140; capsHit == ["dining-cap"]
-- exactlyAtCap: used 2,500 gives 40; capsHit == ["dining-cap"]
-- aboveCapNeverNegative: used 2,600 gives 40; newState.capUsed("dining-cap") == 2600
-- totalCapOnCashback: cashback(), online-cap used 1,450, Rs 2,000 online_shopping gives 50; capsHit == ["online-cap"]
-- globalCapClipsBaseOnlyPurchase: cashback(), monthly-cap used 4,990, Rs 2,000 groceries gives 10; capsHit == ["monthly-cap"]
-- globalCapAppliesAfterCategoryCap: cashback(), online-cap used 0, monthly-cap used 4,960, Rs 2,000 online_shopping gives 40; capsHit == ["monthly-cap"]
-Run ./gradlew :engine:test --tests '*CapTest': show FAIL, implement, 7 PASS. Then ./gradlew :engine:test: all pass.
+Tests first, in CapTest (state with capUsed only):
+- belowCapUnclipped: gold dining Rs 1,500, dining-cap used 2,340 gives 200; capsHit empty; newState.capUsed("dining-cap") == 2500
+- partlyClipped: used 2,400 gives 140; capsHit ["dining-cap"]
+- exactlyAtCap: used 2,500 gives 40; capsHit ["dining-cap"]
+- aboveCapNeverNegative: used 2,600 gives 40; capUsed stays 2600
+- unchosenAcceleratorCapUntouched: gold Rs 1,500 dining at demo-mart; partner-cap 360, dining-cap 0
+- totalCapOnCashback: cashback, online-cap used 1,450, Rs 2,000 online_shopping gives 50; capsHit ["online-cap"]
+- globalCapClipsBaseOnlyPurchase: cashback, monthly-cap used 4,990, Rs 2,000 groceries gives 10; capsHit ["monthly-cap"]
+- globalCapAppliesAfterCategoryCap: cashback, online-cap 0, monthly-cap 4,960, Rs 2,000 online_shopping gives 40; capsHit ["monthly-cap"]
+- rupeeCapBonusOnlyLeavesBase: percentBack, everyday-cap used 95,000, Rs 2,000 dining gives 7000; capsHit ["everyday-cap"]; capUsed 100000
+- fullRupeeCapPaysBaseRate: everyday-cap used 100,000, Rs 2,000 dining gives 2000
+- scopedCapWithoutAccelerator: percentBack, insurance-cap used 15,000, Rs 30,000 insurance gives 5000; capsHit ["insurance-cap"]; capUsed 20000
+- scopedCapIgnoresOtherCategories: insurance-cap used 20,000, Rs 30,000 shopping gives 30000; capsHit empty
+Run ./gradlew :engine:test --tests '*CapTest': show FAIL, implement, 12 PASS. Then ./gradlew :engine:test: all pass.
 
-Note on the cashback card: earn uses floor_on_cycle_total, so with an empty cycle, Rs 2,000 gives base 20 and online 5x gives bonus 80 (total 100) before caps.
+Note on demo-cashback: earn uses floor_on_cycle_total, so with an empty cycle, Rs 2,000 gives base 20 and online 5x gives bonus 80 (total 100) before caps.
 
-Hard rules: points never negative, BigDecimal for money, long for points, no Spring, no clock. Do not change any expected number; if one looks wrong, stop and explain your arithmetic.
+Hard rules: units never negative, BigDecimal for money, long for units, no Spring, no clock. Do not change any expected number; if one looks wrong, stop and explain your arithmetic.
 
-Decisions: log in docs/decisions/F1-rewards-engine.md (how cap state is updated, ordering, the above-limit case), decision-log entry format.
+Decisions: append to docs/decisions/F1-rewards-engine.md (cap state updates, ordering, the above-limit case, unit conversion), decision-log entry format.
 
-When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(engine): apply category and global caps
+When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(engine): apply linked, scoped and global caps
 ```
 
 ---
@@ -305,31 +318,42 @@ When done: stop. Report, "Open assumptions" first, decision list last. Suggested
 ## Task 9: Milestones, explanations and state
 
 ```text
-You are working in the PointProof repo. The rewards engine in core-api/engine handles base earn, multipliers, exclusions and caps, with tests passing.
+You are working in the PointProof repo. The rewards engine in core-api/engine handles conditions, base earn, accelerators, exclusions and caps, with tests passing.
 
 Read first, and follow them: CLAUDE.md, .claude/skills/decision-log/SKILL.md, "Task 9" in docs/superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md, and the "Rewards engine" section of docs/design/solution-design.md. Work on Task 9 only.
 
-Milestone rules:
-- before = state.milestoneSpent(key). A milestone pays bonusPoints once, when before < threshold <= before + amount.
-- Milestones are evaluated after caps and are NOT subject to caps.
-- newState milestoneSpend[key] = before + amount, for earning purchases only. Excluded purchases change nothing.
-- Each paid milestone adds an explanation step with its key and the bonus as delta.
+Milestone rules (after caps):
+- If an exclusion with MILESTONES in excludesFrom matches, no milestone counter changes; if that exclusion did not also exclude earn, add its key to appliedRuleKeys and a step with delta 0.
+- Otherwise every purchase counts, including purchases excluded from earn only and purchases below the minimum transaction amount.
+- For each milestone in list order: a CARD_SETUP_WINDOW milestone is skipped unless state.cardOpenedOn is set and cardOpenedOn <= date < cardOpenedOn + windowDays. before = milestoneSpent(key); newState milestoneSpend[key] = before + amount; reached when before < threshold <= before + amount.
+- A reached milestone goes into milestonesReached with a step for its key. Bonus adds toUnits(amount) to earned (never capped) as the step's delta; Voucher and Benefit have delta 0 and their description.
 - newState is always a new object; the input state is never modified.
 
-Tests first, in MilestoneAndStateTest (gold()):
-- crossingMilestonePaysOnce: annual-5l spent 499,000, Rs 1,500 shopping gives 10,040; explanation includes "annual-5l" with delta 10,000
-- afterMilestoneNoBonus: spent 500,500, Rs 1,500 shopping gives 40
-- exactlyReachingThresholdPays: spent 498,500, Rs 1,500 shopping gives 10,040
-- excludedSpendDoesNotCountTowardsMilestone: spent 499,000, Rs 2,000 fuel gives 0; newState.milestoneSpent("annual-5l") == 499000
-- explanationKeysExistInRuleSet: dining Rs 1,500 with dining-cap used 2,400; every ExplanationStep.ruleKey is a key in the rule set, and the deltas sum to the result's points
-- inputStateIsNotModified: evaluate with a state; the original state still has its old values
-Run ./gradlew :engine:test --tests '*MilestoneAndStateTest': show FAIL, implement, 6 PASS. Then ./gradlew :engine:test: all pass.
+Tests first, in MilestoneAndStateTest.
+Gold:
+- crossingMilestonePaysOnce: annual-5l spent 499,000, Rs 1,500 shopping gives 10,040; step annual-5l delta 10,000
+- afterMilestoneNoBonus: spent 500,500 gives 40
+- exactlyReachingThresholdPays: spent 498,500 gives 10,040
+- excludedSpendDoesNotCountTowardsMilestone: spent 499,000, Rs 2,000 fuel gives 0; milestoneSpent("annual-5l") stays 499000
+- emiEarnsButSkipsMilestones: spent 499,000, Rs 15,000 emi gives 400; no milestonesReached; counter stays 499000; appliedRuleKeys has base and emi-no-milestones
+- voucherMilestoneAddsNoPoints: quarter-1-5l spent 149,000, Rs 1,500 shopping gives 40; milestonesReached [quarter-1-5l, Voucher(1500, "Demo Travel voucher")]
+- welcomeInsideWindow: cardOpenedOn 2027-01-01, welcome spent 49,000, Rs 1,500 shopping gives 40; welcome reached with a Benefit
+- welcomeWindowEndIsExclusive: cardOpenedOn 2026-10-17 gives no welcome and counter stays 49000; cardOpenedOn 2026-10-18 gives welcome
+- welcomeWithoutOpenDateIsSkipped: cardOpenedOn null; no welcome, counter unchanged
+- explanationKeysExistInRuleSet: dining Rs 1,500, dining-cap used 2,400; every step key exists in the rule set and deltas sum to earned
+- inputStateIsNotModified
+Percent-back:
+- voucherOnCashbackCard: quarter-1l spent 99,000, Rs 1,500 dining gives 15000; quarter-1l reached with Voucher(1000, "Demo Shop voucher")
+- bonusMilestoneInRupees: annual-3l spent 299,000, Rs 2,000 groceries at demo-mart gives 52000
+- belowMinimumStillCountsTowardsMilestones: Rs 99 dining gives 0; milestoneSpent("quarter-1l") == 99
+- earnOnlyExclusionStillCountsTowardsMilestones: international(SHOPPING, "5000") gives 0; milestoneSpent("quarter-1l") == 5000
+Run ./gradlew :engine:test --tests '*MilestoneAndStateTest': show FAIL, implement, 15 PASS. Then ./gradlew :engine:test: all pass.
 
-Hard rules: BigDecimal for money, long for points, no Spring, no clock, immutable state. Do not change any expected number; if one looks wrong, stop and explain.
+Hard rules: BigDecimal for money, long for units, no Spring, no clock, immutable state. Do not change any expected number; if one looks wrong, stop and explain.
 
-Decisions: log in docs/decisions/F1-rewards-engine.md (state immutability approach, milestone placement, period handling left for later), decision-log entry format.
+Decisions: append to docs/decisions/F1-rewards-engine.md (state immutability approach, milestone placement, window boundary), decision-log entry format.
 
-When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(engine): add milestones and immutable period state
+When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: feat(engine): add milestones with bonus, voucher and benefit rewards
 ```
 
 ---
@@ -337,22 +361,23 @@ When done: stop. Report, "Open assumptions" first, decision list last. Suggested
 ## Task 10: Engine invariants (property tests) and wrap-up
 
 ```text
-You are working in the PointProof repo. The rewards engine in core-api/engine is feature complete for F1 (base earn, multipliers, exclusions, caps, milestones), with unit tests passing.
+You are working in the PointProof repo. The rewards engine in core-api/engine is feature complete for F1 (conditions, base earn, accelerators, exclusions, caps, milestones), with unit tests passing.
 
 Read first, and follow them: CLAUDE.md, .claude/skills/decision-log/SKILL.md, and "Task 10" in docs/superpowers/plans/2026-12-11-f0-f1-foundations-and-engine.md. Work on Task 10 only.
 
 Goal: jqwik property tests prove the engine's invariants over random inputs.
 
 Write core-api/engine/src/test/java/com/pointproof/engine/EngineInvariantsTest.java with generators for:
-- card: gold() or cashback()
-- any Category
+- card: gold(), cashback() or percentBack()
+- any Category; merchant demo-merchant, demo-mart or demo-style; any Channel; international or not
 - amount between Rs 0.01 and Rs 10,00,000 with two decimal places (BigDecimal, not double)
-- state: random cap usage between 0 and 2x each cap's limit, random milestone spend between 0 and Rs 10,00,000, random cycleEligibleSpend
+- state: cap usage between 0 and 2x each cap's limit in units, milestone spend between 0 and Rs 10,00,000, random cycleEligibleSpend, cardOpenedOn null or a date between 2026-07-01 and 2027-01-15
 Properties:
-- pointsAreNeverNegative
-- excludedCategoriesAlwaysEarnZero
-- capCountersNeverGrowPastLimit: for each cap, if capUsed was <= limit before, it is <= limit after; if it was above, it is unchanged
-- explanationDeltasSumToPoints
+- earnedIsNeverNegative
+- earnExcludedPurchasesEarnOnlyMilestoneBonuses: when an EARN exclusion matches, earned equals the sum of Bonus units in milestonesReached
+- capCountersNeverGrowPastLimit: if capUsed was <= the limit before, it is <= after; if above, unchanged
+- explanationDeltasSumToEarned
+- milestoneExcludedPurchasesNeverMoveMilestoneCounters
 
 Run ./gradlew :engine:test --tests '*EngineInvariantsTest'. If a property fails, jqwik prints a shrunk counter-example: fix the ENGINE, never weaken the property, and add that example as a plain unit test in the matching test class. Explain each fix to me.
 
@@ -361,7 +386,7 @@ Then:
 2. Update docs/plan/roadmap.md: mark F0 and F1 Done and F2 Next. Update the Commands block in CLAUDE.md if any command changed.
 3. Draft the PR description for the whole branch: summary, how to run, the full "## Design decisions" list from docs/decisions/F0-foundations.md and F1-rewards-engine.md (one line each, D<n> title: chosen), and "Open assumptions" at the top. Do not push or open the PR yourself unless I say so.
 
-Decisions: log in docs/decisions/F1-rewards-engine.md, decision-log entry format.
+Decisions: append to docs/decisions/F1-rewards-engine.md, decision-log entry format.
 
 When done: stop. Report, "Open assumptions" first, decision list last. Suggested commit: test(engine): add property tests for engine invariants
 ```

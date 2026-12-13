@@ -89,33 +89,56 @@ Rules are stored as versioned, schema-validated JSON documents, and everything a
 | `llm_call` | id, job\_id, purpose, model, input\_tokens, output\_tokens, cost\_usd\_micros, latency\_ms, cache\_hit | Feeds the budget guard |
 | `term_chunk` | id, source\_document\_id, section, text, embedding vector | For terms search in chat |
 
-**Rule schema.** `schema/reward-rules.schema.json` is the contract between the services. Java validates it with a JSON Schema library before saving; Python generates Pydantic models from it for structured outputs. Every rule has a `key` that `rule_source` points at. Example for a fictional card:
+**Rule schema.** `schema/reward-rules.schema.json` is the contract between the services. Java validates it with a JSON Schema library before saving; Python generates Pydantic models from it for structured outputs. Every rule has a `key` that `rule_source` points at.
+
+The schema is generic. A bank can only write reward rules about what a card transaction tells it (amount, merchant, category or MCC, date, channel, domestic or international) and about totals over time, and it can only pay out points, cashback, vouchers or benefits. So every card is composed from four building blocks, and a new card is new data, never a new field:
+
+| Block | Answers | Fields |
+| --- | --- | --- |
+| **Condition** (`when`) | Which spends count? | `categories`, `merchants`, `channels`, `international`, `min_amount`; fields are ANDed; one level of `any` and `not` |
+| **Earn** | How much do they earn? | base `earn` (points per amount or percent, rounding, minimum transaction); `accelerators` (a condition plus a multiplier or percent) |
+| **Cap** | Up to what limit? | `limit` in the card's unit, reset `period`, `applies_to` bonus only or total; linked to an accelerator, scoped by its own condition, or global |
+| **Milestone** | What extra for spending a lot? | `spend_threshold` per period or card setup window; reward is a bonus, a voucher or a benefit |
+
+Exclusions reuse the condition block and say whether they remove spend from earn, milestones or both. A clause the blocks cannot express (a portal offer, a lounge rule) is stored in `not_modelled` with its quote, shown as "not calculated" and never computed. A genuinely new mechanic is a planned `schema_version` change. The real-card check behind this design is in [`docs/superpowers/specs/2026-12-13-schema-real-card-check.md`](../superpowers/specs/2026-12-13-schema-real-card-check.md), and the reasoning is in `docs/decisions/F1-rewards-engine.md`.
+
+Example for a fictional card:
 
 ```json
 {
+  "schema_version": 2,
   "card": "demo-bank-gold",
   "version": 3,
   "currency": "INR",
-  "earn": { "key": "base", "points": 4, "per_amount": 150, "rounding": "floor_per_txn" },
-  "multipliers": [
-    { "key": "dining-5x", "categories": ["dining"], "factor": 5, "cap": "dining-cap" }
+  "reward_unit": "points",
+  "earn": { "key": "base", "type": "points_per_amount", "points": 4, "per_amount": 150, "rounding": "floor_per_txn" },
+  "accelerators": [
+    { "key": "dining-5x", "when": { "categories": ["dining"] }, "earn": { "type": "multiplier", "factor": 5 }, "cap": "dining-cap" },
+    { "key": "partner-10x", "when": { "merchants": ["demo-style", "demo-mart"] }, "earn": { "type": "multiplier", "factor": 10 }, "cap": "partner-cap" }
   ],
   "caps": [
-    { "key": "dining-cap", "limit_points": 2500, "period": "statement_cycle", "applies_to": "bonus_only" }
+    { "key": "dining-cap", "limit": 2500, "period": "statement_cycle", "applies_to": "bonus_only" },
+    { "key": "partner-cap", "limit": 3000, "period": "calendar_month", "applies_to": "bonus_only" }
   ],
   "exclusions": [
-    { "key": "no-fuel", "categories": ["fuel", "rent", "wallet_load"] }
+    { "key": "no-fuel", "when": { "categories": ["fuel", "rent", "wallet_load"] } },
+    { "key": "emi-no-milestones", "when": { "categories": ["emi"] }, "excludes_from": ["milestones"] }
   ],
   "milestones": [
-    { "key": "annual-5l", "spend_threshold": 500000, "period": "card_year", "bonus_points": 10000 }
+    { "key": "annual-5l", "spend_threshold": 500000, "period": "card_year", "reward": { "type": "bonus", "amount": 10000 } },
+    { "key": "quarter-1-5l", "spend_threshold": 150000, "period": "calendar_quarter", "reward": { "type": "voucher", "value": 1500, "description": "Demo Travel voucher" } },
+    { "key": "welcome", "spend_threshold": 50000, "period": "card_setup_window", "window_days": 90, "reward": { "type": "benefit", "description": "Demo Lounge membership for one year" } }
   ],
   "redemption": [
     { "key": "cash", "type": "statement_credit", "value_per_point": 0.20 },
-    { "key": "flights", "type": "partner_portal", "value_per_point": 0.50 }
+    { "key": "flights", "type": "partner_portal", "value_per_point": 0.50, "max_share_of_booking": 0.7 }
   ],
-  "fees": { "key": "fee", "annual_fee": 2500, "waiver_spend": 300000 }
+  "fees": { "key": "fees", "annual_fee": 2500, "waiver_spend": 300000 },
+  "points_validity_months": 24
 }
 ```
+
+A cashback card sets `reward_unit` to `cashback`, uses `percent` earn and writes cap limits and bonuses in rupees (see `schema/examples/demo-percent-back.json`).
 
 Money is stored as integer paise in tables and as BigDecimal rupees in the engine. Rule versions are immutable: a correction creates version n+1 and marks n superseded.
 
@@ -125,19 +148,20 @@ The engine is a pure Java library inside `core-api`: no Spring, no database, no 
 
 ```java
 RewardResult evaluate(RuleSet rules, Purchase purchase, PeriodState state);
-// Purchase:   category, merchantNorm, amount (BigDecimal), date, channel (online, offline, upi)
-// PeriodState: points already earned per cap key, spend per milestone period
-// RewardResult: points, rupeeValue per redemption type, appliedRules[], capsHit[], newState, explanation[]
+// Purchase:     category, merchantNorm, amount (BigDecimal), date, channel (online, offline, upi), international
+// PeriodState:  units used per cap key, spend per milestone key, cycle spend, card open date
+// RewardResult: earned units (points, or paise of cashback), value per redemption, appliedRules[],
+//               capsHit[], milestonesReached[], newState, explanation[]
 ```
 
 Evaluation order for one purchase:
 
-1. **Exclusions.** If the category is excluded, return zero with the exclusion rule as the reason.
-2. **Base earn.** points = floor(amount / per\_amount) × points, using the card's rounding rule (per transaction or on the cycle total).
-3. **Multipliers.** Pick the single best matching multiplier (cards rarely stack them); bonus = base × (factor − 1).
-4. **Caps.** Clip the bonus (or total, per `applies_to`) to the cap headroom left in `PeriodState`; record which cap was hit.
-5. **Milestones.** If cumulative spend crosses a threshold in this purchase, add the bonus once.
-6. **Value.** Convert points to rupees for each redemption type; the default shown is the user's chosen redemption, else statement credit.
+1. **Earn exclusions.** If an exclusion that removes spend from earn matches, earn is zero with the exclusion as the reason (milestones may still count it).
+2. **Base earn.** Below the minimum transaction amount, nothing. Otherwise points = floor(amount / per\_amount) × points, or cashback = floor(amount × percent) paise, per transaction or on the cycle total as the card says.
+3. **Accelerators.** Of the accelerators whose condition matches, pick the one with the largest bonus (cards rarely stack them): a multiplier gives base × (factor − 1); a percent gives its own rate minus base.
+4. **Caps.** First the chosen accelerator's linked cap, then every other cap whose condition matches (none means global). Clip the bonus, or the total, to the headroom left in `PeriodState`; record which caps were hit.
+5. **Milestones.** Unless the spend is excluded from milestones, add it to each milestone counter (card setup windows only inside the window). A crossed threshold pays its bonus once, or reports its voucher or benefit.
+6. **Value.** Convert points to rupees for each redemption type; the default shown is the user's chosen redemption, else statement credit. Cashback is already rupees.
 7. **Explain.** Return each step with its rule key, so the caller can attach the source quote.
 
 **Best card for a purchase.** Run `evaluate` once per card in the wallet with that user's current period state, rank by rupee value, and break ties by remaining cap headroom. The response always includes the runner-up and the reason the winner won (for example "Card B hits its dining cap at ₹2,500").
@@ -165,7 +189,7 @@ flowchart LR
 2. **Change check.** SHA-256 of the raw bytes. Same hash as the last fetch means no work and no LLM cost. New raw files go to RustFS under their hash.
 3. **Normalise and chunk.** `pdfplumber` for PDFs, `trafilatura` for HTML. Text keeps page and section anchors. Chunks are embedded locally with a small open model (fastembed, CPU) into pgvector for chat search, so embeddings cost nothing.
 4. **Extract.** One structured-output call per card with the relevant sections, using the Pydantic model generated from the rule schema. The prompt requires a verbatim quote for every rule and "unknown" instead of a guess. Results are cached by document hash.
-5. **Validate.** Three checks in code: the JSON matches the schema; every quote appears verbatim in the source text (catches invented rules); sanity rules (a multiplier between 1 and 20, caps positive, no category both excluded and accelerated).
+5. **Validate.** Three checks in code: the JSON matches the schema; every quote appears verbatim in the source text (catches invented rules); sanity rules (a multiplier between 1 and 20, a percent at most 25, caps positive, no category both excluded and accelerated).
 6. **Human review.** Every rule shows its quote highlighted in the source. Failed checks arrive flagged. The reviewer approves, edits or rejects; edits are recorded.
 7. **Golden tests and publish.** Worked examples written from the terms (for the example card above, "₹1,500 at a restaurant earns 200 points") run through the engine before the version is published. The previous version is marked superseded.
 
