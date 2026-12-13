@@ -1,0 +1,31 @@
+  {
+  "schema_version": 2,
+  "card": "demo-bank-gold",
+  "version": 1,
+  "currency": "INR",
+  "reward_unit": "points",
+  "earn": { "key": "base", "type": "points_per_amount", "points": 4, "per_amount": 150, "rounding": "floor_per_txn" },
+  "accelerators": [
+    { "key": "dining-5x", "when": { "categories": ["dining"] }, "earn": { "type": "multiplier", "factor": 5 }, "cap": "dining-cap" },
+    { "key": "partner-10x", "when": { "merchants": ["demo-style", "demo-mart"] }, "earn": { "type": "multiplier", "factor": 10 }, "cap": "partner-cap" }
+  ],
+  "caps": [
+    { "key": "dining-cap", "limit": 2500, "period": "statement_cycle", "applies_to": "bonus_only" },
+    { "key": "partner-cap", "limit": 3000, "period": "calendar_month", "applies_to": "bonus_only" }
+  ],
+  "exclusions": [
+    { "key": "no-fuel", "when": { "categories": ["fuel", "rent", "wallet_load"] } },
+    { "key": "emi-no-milestones", "when": { "categories": ["emi"] }, "excludes_from": ["milestones"] }
+  ],
+  "milestones": [
+    { "key": "annual-5l", "spend_threshold": 500000, "period": "card_year", "reward": { "type": "bonus", "amount": 10000 } },
+    { "key": "quarter-1-5l", "spend_threshold": 150000, "period": "calendar_quarter", "reward": { "type": "voucher", "value": 1500, "description": "Demo Travel voucher" } },
+    { "key": "welcome", "spend_threshold": 50000, "period": "card_setup_window", "window_days": 90, "reward": { "type": "benefit", "description": "Demo Lounge membership for one year" } }
+  ],
+  "redemption": [
+    { "key": "cash", "type": "statement_credit", "value_per_point": 0.20 },
+    { "key": "flights", "type": "partner_portal", "value_per_point": 0.50, "max_share_of_booking": 0.7 }
+  ],
+  "fees": { "key": "fees", "annual_fee": 2500, "waiver_spend": 300000 },
+  "points_validity_months": 24
+}

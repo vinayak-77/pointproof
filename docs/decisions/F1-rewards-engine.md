@@ -164,3 +164,83 @@ D1 to D12 record the reward rule schema design (schema v2), agreed in the projec
 - **Trade-off accepted:** the merchant categoriser (F2) has more labels to choose from.
 - **Revisit if:** categorisation accuracy drops in the F2 evals.
 - **Assumptions to confirm:** none.
+
+### D13. Condition fields are defined once in `$defs` and referenced by both `condition` and `condition_leaf`
+
+- **Area:** schema
+- **Decided by:** Claude (for review)
+- **Decision:** Each condition field has its own definition (`condition_categories`, `condition_merchants`, `condition_channels`, `condition_international`, `condition_min_amount`). `condition_leaf` lists the five fields; `condition` lists the same five plus `any: [condition_leaf]` and `not: condition_leaf`. Both are closed objects with `minProperties: 1`. One-level nesting follows from the leaf having no `any` or `not`.
+- **Why:** Each field's rules (enum, `minItems`, `uniqueItems`, key pattern) live in one place, so a leaf and a top-level condition cannot drift apart. `additionalProperties: false` alone then rejects nested `any`, which the `nestedAnyIsRejected` test checks.
+- **Alternatives considered:**
+  1. `condition` as `allOf: [condition_leaf]` plus `any`/`not`, with `unevaluatedProperties: false`. Not chosen: `condition_leaf` is itself closed, so it would reject `any`. The leaf would need a third open "fields" definition, and Pydantic code generators in ai-service handle `unevaluatedProperties` poorly.
+  2. Write the five field schemas inline in both objects. Not chosen: two copies of the category list and array rules, which can drift when a field changes.
+  3. A single recursive `condition`, with a `maxDepth`-style check in the parser. Not chosen: JSON Schema has no depth keyword, so the schema alone would accept nesting that the engine rejects, and Python structured outputs would allow it.
+- **Trade-off accepted:** a new condition field must be added to both `condition` and `condition_leaf` (one line each).
+- **Revisit if:** the condition gains a third level (a `schema_version` change under D2).
+- **Assumptions to confirm:** none.
+
+### D14. Conditional requirements use `if`/`then`, and `window_days` is forbidden outside the setup window
+
+- **Area:** schema
+- **Decided by:** Claude (for review)
+- **Decision:** At the top level, `if reward_unit = points then required: [redemption]`. On a milestone, `if period = card_setup_window then required: [window_days] else not required: [window_days]`. Both `if` blocks also list the tested field under `required`, so a document without it does not pass the `if` without being checked.
+- **Why:** These requirements depend on a field's value, which only `if`/`then` expresses directly. The `else` branch is stricter than the plan table (`window_days?`): `window_days` on a `card_year` milestone means nothing, and per D9 a stray field from extraction should be rejected, not silently ignored.
+- **Alternatives considered:**
+  1. Two milestone shapes under `oneOf` (setup-window and reset-period). Not chosen: the key, threshold and reward would be written twice, and a mistake gives a generic `oneOf` error instead of "window_days is required".
+  2. `dependentRequired`. Not chosen: it reacts to whether a field is present, not to its value, so it cannot say "required when period is card_setup_window".
+  3. Leave `window_days` optional and check it in the parser only. Not chosen: ai-service validates extraction output against the schema before storing (CLAUDE.md), so the check would be missing on the Python side.
+- **Trade-off accepted:** a reviewer who changes a milestone from `card_setup_window` to `card_year` must also delete `window_days`.
+- **Revisit if:** another period needs a parameter (for example a rolling window of N days).
+- **Assumptions to confirm:** forbidding `window_days` on reset-period milestones is acceptable (the plan only says it is required for `card_setup_window`).
+
+### D15. Earn, accelerator earn and milestone reward variants are closed `oneOf` branches with a `type` const
+
+- **Area:** schema
+- **Decided by:** Claude (for review)
+- **Decision:** Each variant is its own closed object (`additionalProperties: false`) whose `type` is a `const`, combined with `oneOf`: `earn_points_per_amount` and `earn_percent` for base earn, multiplier and percent for accelerator earn, and bonus, voucher and benefit for rewards.
+- **Why:** It follows the plan's "`oneOf` on `type`". Each branch lists exactly its own fields, so `percent` on a `points_per_amount` earn or `factor` on a percent accelerator is rejected. Pydantic generators map it directly to a discriminated union.
+- **Alternatives considered:**
+  1. An `if`/`then` chain keyed on `type` over one open shape. Not chosen: closing each variant then needs `unevaluatedProperties`, which is harder for ai-service's code generation, although its error messages would be clearer.
+  2. The OpenAPI `discriminator` keyword. Not chosen: it is not part of JSON Schema 2020-12, and networknt ignores it unless a non-default option is turned on.
+- **Trade-off accepted:** an invalid earn reports one generic `oneOf` error at `/earn` instead of the exact field (checked: `earn.bonus` and a missing `earn.key` both report only `oneOf`). The parser and the review UI must give the precise message.
+- **Revisit if:** extraction retries need precise validation messages to send back to the model.
+- **Assumptions to confirm:** none.
+
+### D16. `card` uses the same key pattern as rule keys
+
+- **Area:** schema
+- **Decided by:** Claude (for review)
+- **Decision:** `card` refers to `$defs/key` (`^[a-z0-9][a-z0-9-]*$`), as do merchant keys and `cap` references.
+- **Why:** `card` is the catalogue identifier used to look up `rule_set`. The plan only says "string", but an extracted display name such as "Demo Bank Gold" would otherwise pass and fail to match the catalogue.
+- **Alternatives considered:**
+  1. Any string. Not chosen: the mismatch above would only show up later, as a rule set no card points to.
+  2. A separate, stricter card pattern (for example `issuer-product`). Not chosen: no naming rule for card keys has been agreed yet (it belongs to the catalogue in F2).
+- **Trade-off accepted:** card keys cannot contain capitals or underscores.
+- **Revisit if:** F2 defines a card key format.
+- **Assumptions to confirm:** card keys are lower-case slugs, like the fixtures.
+
+### D17. Cross-references between rules are checked by the parser, not the schema
+
+- **Area:** schema
+- **Decided by:** Claude (for review)
+- **Decision:** These checks go to the parser in Task 6: a linked cap has no `when`; an accelerator's `cap` names an existing cap; keys are unique within a rule set. The `caps` description says so.
+- **Why:** JSON Schema validates each value on its own and cannot compare one value with another elsewhere in the document.
+- **Alternatives considered:**
+  1. Restructure so that a linked cap is nested inside its accelerator. Not chosen: D5 keeps caps in one list with a `key` that `rule_source` cites, and nesting would give the rules two different places to live.
+  2. A custom networknt keyword. Not chosen: the Python side would not know it, so the shared schema would mean different things in the two services.
+- **Trade-off accepted:** a schema-valid document can still be rejected by the parser; ai-service must call core-api's validation before it treats extraction as done.
+- **Revisit if:** ai-service needs these checks before calling core-api (then mirror them in Python).
+- **Assumptions to confirm:** none.
+
+### D18. Free-text fields have `minLength: 1`, and `international: false` means domestic only
+
+- **Area:** schema
+- **Decided by:** Claude (for review)
+- **Decision:** The `description` of a voucher or benefit has `minLength: 1`, like `quote` and `reason`. The condition field `international` is documented as `true` matching international purchases only and `false` matching domestic purchases only.
+- **Why:** An empty description would show a reward with no name in F11 and F12. For `international`, the plan gives only `boolean`, and `false` needs a meaning that is written down before the engine (Task 7) implements it.
+- **Alternatives considered:**
+  1. Plain strings. Not chosen: an empty string from extraction would pass validation.
+  2. `false` meaning "no constraint". Not chosen: the field would then do nothing; leaving it out already means no constraint.
+- **Trade-off accepted:** none significant.
+- **Revisit if:** a card needs "domestic or international" spelt out (leave the field out instead).
+- **Assumptions to confirm:** `international: false` matches domestic purchases only.

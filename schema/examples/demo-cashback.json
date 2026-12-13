@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "card": "demo-cashback",
+  "version": 1,
+  "currency": "INR",
+  "reward_unit": "points",
+  "earn": { "key": "base", "type": "points_per_amount", "points": 1, "per_amount": 100, "rounding": "floor_on_cycle_total" },
+  "accelerators": [
+    { "key": "online-5x", "when": { "categories": ["online_shopping"] }, "earn": { "type": "multiplier", "factor": 5 }, "cap": "online-cap" }
+  ],
+  "caps": [
+    { "key": "online-cap", "limit": 1500, "period": "statement_cycle", "applies_to": "total" },
+    { "key": "monthly-cap", "limit": 5000, "period": "calendar_month", "applies_to": "total" }
+  ],
+  "exclusions": [
+    { "key": "no-fuel-rent", "when": { "categories": ["fuel", "rent", "wallet_load"] } }
+  ],
+  "redemption": [
+    { "key": "cash", "type": "cashback", "value_per_point": 1.00 }
+  ],
+  "fees": { "key": "fees", "annual_fee": 999, "waiver_spend": 200000 }
+}
