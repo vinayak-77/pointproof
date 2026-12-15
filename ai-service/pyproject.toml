@@ -5,13 +5,19 @@ description = "PointProof AI service: chat agent, terms extraction, statement pa
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "boto3>=1.45.0",
     "fastapi>=0.167.0",
+    "httpx2>=2.18.1",
     "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
+    "redis>=8.2.1",
     "uvicorn[standard]>=0.56.0",
 ]
 
 [dependency-groups]
 dev = [
+    "fakeredis>=2.41.0",
     "httpx2>=2.18.1",
     "pytest>=9.2.0",
     "ruff>=0.17.7",

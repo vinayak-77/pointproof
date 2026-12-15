@@ -281,3 +281,16 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** a draft can be made from a mix of fresh and older documents; each rule's quote shows which document it came from.
 - **Revisit if:** reviewers find drafts built on stale documents confusing.
 - **Assumptions to confirm:** none.
+
+### D22. The worker acknowledges a message only after its outcome reached core-api
+
+- **Area:** AI service, backend
+- **Decided by:** Claude (for review), Task 4
+- **Decision:** For each message the worker calls `start` (a 409 means a duplicate: acknowledge and drop), runs the handler, reports `succeed` or `fail-attempt` (`PermanentError` is not retryable, every other exception is), then `XACK`s. If the report itself fails because core-api is down, the message stays pending and `XAUTOCLAIM` (10 minutes idle) picks it up again. One consumer reads both streams; `httpx2` is the HTTP client (the fork the Anthropic SDK uses) and `boto3` the S3 client, run in a thread.
+- **Why:** acknowledging before the report would lose the outcome if core-api were down; acknowledging after it keeps Redis and Postgres consistent without Redis tracking attempts (D6).
+- **Alternatives considered:**
+  1. Acknowledge as soon as the message is read. Not chosen: a crash mid-job would lose the job until someone retried it by hand.
+  2. One consumer process per stream. Not chosen: two processes to run locally for a few jobs a day; the stream split already keeps job types apart, and a second worker can be started any time.
+- **Trade-off accepted:** a job can run twice (handler finished, report lost); handlers are idempotent (content-addressed storage, upserts in core-api).
+- **Revisit if:** extraction volume grows so a long extraction blocks fetches; then run a worker per stream.
+- **Assumptions to confirm:** none.
