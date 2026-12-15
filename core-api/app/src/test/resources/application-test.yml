@@ -6,3 +6,5 @@ pointproof:
   issuer-domains:
     - demo-bank.example
     - hdfcbank.com
+  jobs:
+    scheduling-enabled: false

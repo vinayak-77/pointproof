@@ -255,3 +255,29 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** a new bank needs a deploy.
 - **Revisit if:** the catalogue grows past about 20 issuers.
 - **Assumptions to confirm:** none.
+
+### D20. The relay publishes inside the database transaction, so delivery is at least once
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 3
+- **Decision:** `OutboxRelay.publishBatch()` locks up to 50 rows with `FOR UPDATE SKIP LOCKED`, runs `XADD` for each, marks them published and commits. If Redis fails, the transaction rolls back and the rows are retried next second. A crash after `XADD` but before commit can publish a row twice; the worker's `start` call returns 409 for a finished job and the handlers are idempotent, so a duplicate is harmless. The relay and the retry scheduler can be switched off with `pointproof.jobs.scheduling-enabled` (off in tests, which call them directly).
+- **Why:** exactly-once delivery between Postgres and Redis is not possible without two-phase commit; at-least-once plus idempotent consumers is the standard outbox trade-off.
+- **Alternatives considered:**
+  1. Mark rows published first, then `XADD` after commit. Not chosen: a crash in between loses the job silently.
+  2. Debezium or logical replication to stream the outbox. Not chosen: another service to run for a handful of jobs a day.
+- **Trade-off accepted:** rare duplicate messages, handled by the worker.
+- **Revisit if:** never likely at this scale.
+- **Assumptions to confirm:** none.
+
+### D21. A refresh fails only when every fetch fails; one failed URL does not block extraction
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 3
+- **Decision:** When a fetch job ends (succeeded or failed), the fan-in checks whether all fetches of the refresh are finished. If any changed, the extract job is queued with the card's latest documents. If none changed, the refresh is `unchanged`, or `failed` when every fetch failed. A failed extract job fails the refresh. A failed fetch still shows in the dead-letter list.
+- **Why:** the plan said both "the job's refresh is marked failed" (Task 3) and "one fetch fails permanently and the other changed → extract still queued" (Task 5). The second is what a reviewer wants: one broken link should not stop a card's update; the latest earlier copy of that document is still used.
+- **Alternatives considered:**
+  1. Any failed fetch fails the refresh. Not chosen: a single flaky PDF link would block every update to the card.
+  2. Extract only the documents that changed. Not chosen: extraction needs the whole card's terms, so unchanged documents are included from their last fetch.
+- **Trade-off accepted:** a draft can be made from a mix of fresh and older documents; each rule's quote shows which document it came from.
+- **Revisit if:** reviewers find drafts built on stale documents confusing.
+- **Assumptions to confirm:** none.

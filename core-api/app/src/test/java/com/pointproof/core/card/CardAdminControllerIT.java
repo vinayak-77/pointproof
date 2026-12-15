@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pointproof.core.support.DbCleaner;
 import com.pointproof.core.support.TestContainersConfig;
+import com.pointproof.core.support.TestData;
 import com.pointproof.core.support.TestHttp;
 import java.net.http.HttpResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,10 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 class CardAdminControllerIT {
 
-    public static final String GOLD = """
-            {"slug": "demo-bank-gold", "issuer": "Demo Bank", "name": "Demo Bank Gold", "network": "visa",
-             "urls": [{"url": "https://www.demo-bank.example/cards/gold"},
-                      {"url": "https://www.demo-bank.example/docs/gold-mitc.pdf", "kind_hint": "pdf"}]}""";
+    static final String GOLD = TestData.GOLD_CARD;
 
     @LocalServerPort int port;
     @Autowired JdbcClient jdbc;
