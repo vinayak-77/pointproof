@@ -413,3 +413,42 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** the limits are judgement calls; changing them is a one-line change with a test.
 - **Revisit if:** a real card legitimately exceeds a limit often enough to make the item noise.
 - **Assumptions to confirm:** the limits (20x, 25%) are fine for Indian cards in 2026; Vinayak may know a card that goes beyond.
+
+### D32. Editing a draft reopens only the rules whose JSON changed
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 9
+- **Decision:** `PUT /admin/review/drafts/{id}/rules` re-runs the Task 8 checks on the edited rules (with the stored citations unless new ones are sent). Invalid rules return 400 and change nothing. Otherwise a rule key counts as changed when its JSON differs, or it was added or removed; a change to `reward_unit`, `currency` or `schema_version` changes every key. Changed keys get their `new_rule` item reopened (or created); open check items are rebuilt; a check item already decided on an unchanged key is not raised again. Decided items are never deleted, because review events point at them. The event stores the rules before and after.
+- **Why:** a reviewer fixing one cap should not have to approve twenty rules again, but must re-approve anything they changed.
+- **Alternatives considered:**
+  1. Reopen every item after any edit. Not chosen: makes small fixes expensive, so reviewers would avoid fixing.
+  2. Create a new draft version per edit. Not chosen: versions would pile up for typo fixes; the event log already keeps every before and after.
+- **Trade-off accepted:** an edit to one rule that changes how another behaves (for example renaming a cap an accelerator links to) reopens both only because both JSON objects change; a purely semantic dependency would not reopen.
+- **Revisit if:** reviewers miss an effect across rules.
+- **Assumptions to confirm:** none.
+
+### D33. Golden examples are validated against the engine's own types when saved
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 9
+- **Decision:** A golden example's purchase is checked when it is saved: category and channel must be engine enum values (case-insensitive), amount above 0, a date, and a non-blank `source_note`. Names are unique per card (409). `created_by` defaults to `admin` until F3 brings real accounts. The stored JSON is read back into the engine's `Purchase` and `PeriodState` at publish time.
+- **Why:** a typo in a category would otherwise only show up at publish as a confusing failure.
+- **Alternatives considered:**
+  1. Store free JSON and validate at publish. Not chosen: errors would surface far from where they were made.
+  2. Tie golden examples to a rule set version. Not chosen: an example describes the card's terms, which survive a new extraction; keeping them per card lets each new version be tested against the same cases.
+- **Trade-off accepted:** when the bank changes its terms, old examples fail and must be updated, which is the point.
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D34. Publish: decided items, 3 golden examples, engine check, newer versions only
+
+- **Area:** backend, database
+- **Decided by:** Claude (for review), Task 10
+- **Decision:** `POST /admin/review/drafts/{id}/publish` refuses (409) when any item is open (listing the ids), when the card has fewer than 3 golden examples, or when a newer version is already published. It runs every golden example through `RewardsEngine.evaluate` and returns 422 with each failure's expected value, actual value and the engine's explanation steps. When all pass, one transaction supersedes the published version and publishes this one; the partial unique index (`rule_set_one_published`) turns a race between two publishes into a clean 409 for the loser. `GET /api/v1/cards/{slug}/rules` (open) returns the published rules with each found quote and its document URL.
+- **Why:** the engine computes every number users see, so the reviewed rules are tested by the engine itself, not by reading them.
+- **Alternatives considered:**
+  1. Lock the card row so publishes queue up. Not chosen: the second would silently supersede the first; with the index the reviewer sees the conflict and reloads.
+  2. Allow republishing an older version as a rollback. Not chosen for now: a rollback is better done as a new draft copied from the old version, so the history stays linear.
+- **Trade-off accepted:** a card needs three hand-worked examples before its first publish, which takes the reviewer a few minutes per card.
+- **Revisit if:** three examples prove too few to catch wrong rules (then require one per accelerator and cap).
+- **Assumptions to confirm:** 3 is the minimum Vinayak wants (plan value).

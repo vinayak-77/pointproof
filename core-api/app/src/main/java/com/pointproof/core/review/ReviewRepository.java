@@ -88,4 +88,15 @@ public class ReviewRepository {
                 SELECT id, rule_set_id, action, review_item_id, reviewer, note FROM review_event
                 WHERE rule_set_id = :set ORDER BY id""").param("set", ruleSetId).query(EventRow.class).list();
     }
+
+    public record PublicSource(String ruleKey, String quote, String url) {
+    }
+
+    /** Sources found in a document, with the document URL (quotes that were never found are left out). */
+    public List<PublicSource> publicSources(long ruleSetId) {
+        return jdbc.sql("""
+                SELECT s.rule_key, s.quote, d.url FROM rule_source s
+                JOIN source_document d ON d.id = s.source_document_id
+                WHERE s.rule_set_id = :set ORDER BY s.id""").param("set", ruleSetId).query(PublicSource.class).list();
+    }
 }
