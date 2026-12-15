@@ -504,3 +504,29 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** the mock can drift from core-api's responses; the types in `src/lib/types.ts` are the contract both follow.
 - **Revisit if:** the mock and core-api drift (then generate types from an OpenAPI spec).
 - **Assumptions to confirm:** none.
+
+### D39. The eval pairs rules by content, not by rule key
+
+- **Area:** AI, evals
+- **Decided by:** Claude (for review), Task 12
+- **Decision:** `app/evals/scoring.py` flattens each rule into leaf fields (`caps.limit = 2500`) and, within each block, pairs expected and extracted rules greedily by the number of equal fields. Field precision and recall count equal fields in paired rules. Accelerators' `cap` links are renamed through the cap pairing first. Numbers compare by value, lists of scalars ignore order, strings ignore case and spacing, and free-text `reason` is not scored. The quote match uses core-api's QuoteMatcher rule.
+- **Why:** rule keys are names the model makes up (`dining-10x` or `dining-accelerator`); matching by key would score a perfect extraction as wrong.
+- **Alternatives considered:**
+  1. Match by rule key (the plan's wording). Not chosen: it measures naming, not reading.
+  2. Ask a model to judge the extraction. Not chosen: it costs money on every run, and the fields are exact values that code can compare.
+- **Trade-off accepted:** two rules of the same block that share most fields could be paired the wrong way round; with real cards that is rare and only lowers the score.
+- **Revisit if:** results look wrong on cards with many similar accelerators.
+- **Assumptions to confirm:** none.
+
+### D40. The paid eval runs on the laptop; CI checks the committed result
+
+- **Area:** AI, evals, infra
+- **Decided by:** Claude (for review), Task 12. Changes how D12 runs.
+- **Decision:** `run_extraction.py` calls Claude only with `--spend`, only with core-api reachable, and refuses to start if the all-time `extract` spend plus the whole run's worst case would pass `LLM_EXTRACT_BUDGET_USD`; every call is logged as `extract`. Its result file is committed under `evals/extraction/results/`. The GitHub workflow runs on the same paths D12 named but never calls the model: it fails when the current model and prompt version have no committed result, or when F1 fell more than 2 points.
+- **Why:** the $5 limit is all time and lives in core-api's ledger. A CI runner has no access to that ledger, so a CI run could spend past the limit without knowing; Vinayak set the limit "at any cost".
+- **Alternatives considered:**
+  1. Run the eval in CI with the API key secret, as D12 planned. Not chosen: CI cannot see the ledger, so the hard limit would not hold.
+  2. Run it in CI with a separate per-run cap. Not chosen: many small capped runs still add up past $5 with nothing counting them.
+- **Trade-off accepted:** someone has to run the eval by hand and commit the result before a prompt change can merge.
+- **Revisit if:** the project gets a hosted core-api the CI runner can reach (then CI can log to the same ledger).
+- **Assumptions to confirm:** Vinayak is fine with running the eval himself (about $0.15 a card) instead of CI running it.

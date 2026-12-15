@@ -1,0 +1,39 @@
+name: Extraction eval check
+
+# Runs when anything that changes what the model extracts changes (F2 D12, D40).
+# It never calls the model: the eval runs on a laptop, where the spend ledger is, and its result
+# file is committed. This job checks that a result exists for the current model and prompt and
+# that field F1 did not drop by more than 2 points.
+on:
+  pull_request:
+    paths:
+      - ai-service/prompts/**
+      - ai-service/models.yaml
+      - ai-service/app/extraction/**
+      - schema/**
+      - evals/extraction/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          working-directory: ai-service
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Eval result is recorded and F1 held
+        run: uv run python -m app.evals.check_results

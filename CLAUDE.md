@@ -79,6 +79,12 @@ docs/explainers/   How each feature works: flows, code and worked examples (see 
 docker compose -f infra/docker-compose.yml up -d   # Postgres, Redis, RustFS
 cd core-api && ./gradlew test                      # Java tests
 cd ai-service && uv run pytest                     # Python tests
+cd ai-service && uv run uvicorn app.main:app --reload   # AI service on :8000
+cd ai-service && uv run python -m app.worker.run   # job worker (fetch, extract)
+cd web && npm run dev                              # admin on http://localhost:3000/admin
+cd web && npm run lint && npm run typecheck && npm test
+cd web && npm run build && npm run e2e             # browser smoke test against a mocked core-api
+cd ai-service && uv run python -m app.evals.run_extraction --cards all   # eval dry run; --spend costs money
 ```
 
 ## Working agreement

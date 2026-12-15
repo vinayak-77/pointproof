@@ -185,13 +185,13 @@ flowchart LR
   R --> G[7. Golden tests and publish]
 ```
 
-1. **Fetch.** `httpx` with a descriptive user agent, robots rules respected, one request every few seconds per bank. PDFs and HTML both supported.
-2. **Change check.** SHA-256 of the raw bytes. Same hash as the last fetch means no work and no LLM cost. New raw files go to RustFS under their hash.
-3. **Normalise and chunk.** `pdfplumber` for PDFs, `trafilatura` for HTML. Text keeps page and section anchors. Chunks are embedded locally with a small open model (fastembed, CPU) into pgvector for chat search, so embeddings cost nothing.
-4. **Extract.** One structured-output call per card with the relevant sections, using the Pydantic model generated from the rule schema. The prompt requires a verbatim quote for every rule and "unknown" instead of a guess. Results are cached by document hash.
+1. **Fetch.** One `terms.fetch` job per registered URL (`card_source`; only allow-listed issuer domains). `httpx` with a descriptive user agent, robots rules checked on every hop, one request at a time per bank domain, https only, redirects only within the bank's own domain, 15 MB limit. PDFs and HTML both supported.
+2. **Change check.** SHA-256 of the raw bytes, compared by core API with the URL's latest `source_document`. Same hash means no new row and no LLM cost. New raw files go to RustFS under `raw/{sha256}`. When the last fetch of a `refresh` finishes, core queues one extract job for the card's latest documents (or reuses the job for the same documents).
+3. **Normalise.** `pdfplumber` for PDFs (with `[page N]` markers), `trafilatura` for HTML (Markdown headings, bold markers removed). The text is stored in core before extraction, so the model, the quote check and the reviewer read the same characters. Chunking and local embeddings for chat search come with the chat feature, not F2 (F2 D9).
+4. **Extract.** One structured-output call per card with the relevant sections, using the Pydantic model generated from the rule schema. The prompt requires a verbatim quote for every rule and "unknown" instead of a guess. Results are cached by document hashes, prompt version and model. Every call is logged in `llm_call` with its cost, and a call is refused if the all-time extraction spend plus its worst case would pass the $5 limit (F2 D11, D28).
 5. **Validate.** Three checks in code: the JSON matches the schema; every quote appears verbatim in the source text (catches invented rules); sanity rules (a multiplier between 1 and 20, a percent at most 25, caps positive, no category both excluded and accelerated).
-6. **Human review.** Every rule shows its quote highlighted in the source. Failed checks arrive flagged. The reviewer approves, edits or rejects; edits are recorded.
-7. **Golden tests and publish.** Worked examples written from the terms (for the example card above, "₹1,500 at a restaurant earns 200 points") run through the engine before the version is published. The previous version is marked superseded.
+6. **Human review.** Every rule is a `review_item` and shows its quote highlighted in the source (admin pages in `web/`, Basic auth until accounts arrive). Failed checks arrive flagged and block approval of that rule. The reviewer approves, edits (which re-validates and reopens only the changed rules) or rejects; every action is a `review_event`.
+7. **Golden tests and publish.** At least 3 `golden_example` rows per card, worked out from the terms (for the example card above, "₹1,500 at a restaurant earns 200 points"), run through the engine before the version is published. The previous version is marked superseded in the same transaction; a partial unique index keeps one published version per card.
 
 ## Chat agent
 
@@ -286,8 +286,8 @@ Fast, user-facing work is synchronous HTTP; anything that can take more than a c
 
 - **Transactional outbox.** Core API writes the `job` row and an outbox row in the same database transaction; a relay publishes outbox rows to a Redis Stream. A job is never lost or sent for work that was rolled back.
 - **Consumers.** The AI service reads with a consumer group, one stream per job type, so slow extraction never blocks statement parsing.
-- **Idempotency.** Every job has an `idempotency_key` with a unique constraint, for example `extract:{doc_sha256}` or `statement:{user}:{file_sha256}`. A duplicate request returns the existing job. Result callbacks are upserts keyed by job id, so a redelivered message cannot double-write.
-- **Retries.** Unacknowledged messages are reclaimed after a timeout with exponential backoff, up to 5 attempts; then the job is marked failed and copied to a dead-letter stream shown in the admin screen.
+- **Idempotency.** Every job has an `idempotency_key` with a unique constraint, for example `extract:{card_id}:{sha256 of the sorted document hashes}` or `statement:{user}:{file_sha256}`. A duplicate request returns the existing job. Result callbacks are upserts keyed by job id, so a redelivered message cannot double-write.
+- **Retries.** Core API owns them (F2 D6): the worker reports a retryable or permanent failure, core waits 30s × 2^(n−1) and re-queues through the outbox, up to 5 attempts; then the job is `failed` and listed on the admin's Failed jobs page with a Retry button. Redis reclaim only covers a worker that crashed mid-job.
 - **Ordering.** Not required across jobs. Within one user's statement processing, the job carries everything it needs, so no ordering is assumed.
 
 ## Security and privacy
