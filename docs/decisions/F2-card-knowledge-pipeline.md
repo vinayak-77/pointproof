@@ -452,3 +452,55 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** a card needs three hand-worked examples before its first publish, which takes the reviewer a few minutes per card.
 - **Revisit if:** three examples prove too few to catch wrong rules (then require one per accelerator and cap).
 - **Assumptions to confirm:** 3 is the minimum Vinayak wants (plan value).
+
+### D35. The admin calls core-api only from the server, behind Basic auth in `proxy.ts`
+
+- **Area:** frontend, security
+- **Decided by:** Claude (for review), Task 11
+- **Decision:** pages are server components that call core-api with `ADMIN_API_TOKEN` (`src/lib/core.ts`, marked `server-only`); every change goes through a server action in `src/app/admin/actions.ts`. `/admin` is protected with HTTP Basic auth (`ADMIN_UI_USER` / `ADMIN_UI_PASSWORD`, constant-time compare) in `src/proxy.ts`, which is Next 16's new name for middleware. The reviewer name sent to core-api is `ADMIN_UI_USER`.
+- **Why:** the admin token can publish rules users see; it must never reach a browser bundle. Basic auth is enough for one admin until F3 brings accounts.
+- **Alternatives considered:**
+  1. Call core-api from the browser with CORS and the token in a cookie. Not chosen: the token would be in the browser, and core-api would need CORS for admin routes.
+  2. Build sign-in now. Not chosen: accounts are F3; building them twice wastes a week.
+- **Trade-off accepted:** Basic auth has no log-out and no per-person names beyond the one user.
+- **Revisit if:** a second reviewer joins, or in F3 when accounts land (then replace Basic auth).
+- **Assumptions to confirm:** none.
+
+### D36. Dynamic admin data sits in `<Suspense>` with `connection()`
+
+- **Area:** frontend
+- **Decided by:** Claude (for review), Task 11
+- **Decision:** the scaffold turns on Next 16's `cacheComponents`. Each admin page renders its frame statically and puts the data part in `<Suspense>` with `await connection()`, so the queue is always read fresh and the header shows at once. Requests to core-api use `cache: "no-store"`.
+- **Why:** review state changes with every click; a cached queue would show decided items as open.
+- **Alternatives considered:**
+  1. Turn `cacheComponents` off. Not chosen: the public pages in later features benefit from it, and one rendering model is simpler.
+  2. Cache with tags and revalidate after each action. Not chosen: more moving parts for an admin used by one person.
+- **Trade-off accepted:** every admin view hits core-api; at one reviewer that is nothing.
+- **Revisit if:** never likely for the admin.
+- **Assumptions to confirm:** none.
+
+### D37. The draft screen pairs each rule with its highlighted quote; Publish waits for every check
+
+- **Area:** frontend
+- **Decided by:** Claude (for review), Task 11
+- **Decision:** the draft screen lists rules as ledger rows in plain words (`describeRules`, which shows the extracted values without any arithmetic). Picking a rule shows its quotes, its open checks with Approve and Reject, and highlights the quote in the document text on the right using the stored character offsets (rendered as text nodes, never HTML). A quote that was not found is shown in the caution colour with the words "Quote not found in the document". Publish is disabled while any check is open; a 422 shows each failing golden example with expected and actual units and the engine's explanation. A JSON tab lets the reviewer fix a value with a required note.
+- **Why:** the reviewer's job is to compare a rule with the bank's own sentence; putting both side by side, with the exact sentence marked, makes that a glance instead of a search.
+- **Alternatives considered:**
+  1. A form per rule type instead of raw JSON. Not chosen: the generic schema has many shapes; a form per block is a lot of UI for an admin, and server-side validation already catches mistakes.
+  2. Show the document as the original HTML or PDF. Not chosen: the offsets are into the normalised text, and rendering bank HTML in our admin would also render its scripts and styles.
+- **Trade-off accepted:** the document view is plain text with Markdown marks (`##`, table pipes), which is less pretty than the bank page.
+- **Revisit if:** reviewers find the plain text hard to read on long PDFs.
+- **Assumptions to confirm:** none.
+
+### D38. Browser smoke test against a small mocked core-api
+
+- **Area:** frontend, testing
+- **Decided by:** Claude (for review), Task 11
+- **Decision:** `e2e/mock-core.mjs` is a 150-line Node server that serves the Demo Bank Gold fixtures (the same files the core-api tests use) on the admin endpoints. Playwright starts it and `next start`, then checks: Basic auth is required, the queue shows the open count, clicking a rule highlights its quote, a missing quote is called out, and Publish stays disabled until every check is decided and then shows golden failures. The same mock feeds `e2e/screenshots.mjs`. CI gets a `web` job: lint, type check, unit tests, build, smoke test. Vitest is limited to `src/**/*.test.ts` (C6).
+- **Why:** it tests the screens in a real browser in seconds, with no database, Redis or token.
+- **Alternatives considered:**
+  1. Run the full stack (core-api, Postgres, Redis) in CI for the browser test. Not chosen: slow and brittle for a UI check; core-api's own tests already cover its behaviour.
+  2. Mock `fetch` inside Next with MSW. Not chosen: server components run in Node with Next's patched fetch; a real HTTP server tests the true request path, including the token header.
+- **Trade-off accepted:** the mock can drift from core-api's responses; the types in `src/lib/types.ts` are the contract both follow.
+- **Revisit if:** the mock and core-api drift (then generate types from an OpenAPI spec).
+- **Assumptions to confirm:** none.

@@ -1,0 +1,52 @@
+/* PointProof "Ledger" tokens: the only colours, radii and shadows the UI may use (pointproof-ui skill). */
+:root {
+  --pp-paper: #f7f5f0;
+  --pp-surface: #ffffff;
+  --pp-ink: #14171a;
+  --pp-ink-2: #4a5058;
+  --pp-ink-3: #636970;
+  --pp-rule: #e3dfd6;
+  --pp-accent: #0e5e4a;
+  --pp-accent-soft: #e4efea;
+  --pp-loss: #b4361f;
+  --pp-caution: #935808;
+  --pp-on-accent: #ffffff;
+  --pp-scrim: rgb(20 23 26 / 0.4);
+  --pp-float: 0 8px 24px rgb(0 0 0 / 0.12);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --pp-paper: #0f1113;
+    --pp-surface: #16191c;
+    --pp-ink: #ece8e0;
+    --pp-ink-2: #b4b0a8;
+    --pp-ink-3: #94989e;
+    --pp-rule: #2a2e33;
+    --pp-accent: #5fb89a;
+    --pp-accent-soft: #173129;
+    --pp-loss: #ea8570;
+    --pp-caution: #d9a441;
+    --pp-on-accent: #0f1113;
+    --pp-scrim: rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}
+
+/* Explicit theme, used by screenshots and a future theme switch. */
+:root[data-theme="dark"] {
+  --pp-paper: #0f1113;
+  --pp-surface: #16191c;
+  --pp-ink: #ece8e0;
+  --pp-ink-2: #b4b0a8;
+  --pp-ink-3: #94989e;
+  --pp-rule: #2a2e33;
+  --pp-accent: #5fb89a;
+  --pp-accent-soft: #173129;
+  --pp-loss: #ea8570;
+  --pp-caution: #d9a441;
+  --pp-on-accent: #0f1113;
+  --pp-scrim: rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}

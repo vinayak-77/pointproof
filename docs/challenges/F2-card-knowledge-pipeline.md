@@ -46,3 +46,12 @@ Tasks 1 to 12 append from C1, in the format from [README.md](README.md).
 - **What we tried:** the streaming helper with `output_format=ExtractionResult` (works, but when the answer fails validation it raises inside the stream and the token usage is lost, so the call could not be charged against the $5 limit).
 - **Resolution:** stream with the structured-output schema in `output_config`, take the final message, and validate it ourselves after logging the usage (D27). Tests cover refusal, cut-off and invalid answers, each logged once and charged.
 - **Lesson:** read the installed SDK, not just its examples; limits like this only show up at your real settings, and cost tracking has to survive the failure paths too.
+
+### C6. Unit tests silently picked up the browser tests
+
+- **Task:** Task 11 (F2-S5), 2026-12-15
+- **Problem:** after adding the Playwright smoke test as `e2e/admin.spec.ts`, `npm test` printed "Tests 6 passed", which looked fine. Only the summary line above it said "Test Files 1 failed": Vitest's default pattern also matches `*.spec.ts`, it tried to load the Playwright file and failed on import, and the green test count hid it.
+- **Why it was hard:** the run did not look red at a glance, and in CI a failed file would have failed the job with an error that points at Playwright, not at the test runner's config.
+- **What we tried:** nothing else; the cause was clear once the file summary was read.
+- **Resolution:** `vitest.config.ts` limits unit tests to `src/**/*.test.ts`; browser tests stay in `e2e/` under Playwright (D38).
+- **Lesson:** read the test runner's file summary, not only the test count, when you add a second test runner to a project.

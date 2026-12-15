@@ -1,0 +1,123 @@
+// Shapes of the core-api admin responses (snake_case JSON).
+
+export type Card = {
+  id: number;
+  slug: string;
+  issuer: string;
+  name: string;
+  network: string;
+  variant: string | null;
+  status: string;
+};
+
+export type Refresh = {
+  id: number;
+  card_id: number;
+  status: "fetching" | "extracting" | "unchanged" | "done" | "failed";
+  requested_by: string | null;
+  requested_at: string;
+  extract_job_id: number | null;
+};
+
+export type CardSummary = {
+  card: Card;
+  latest_refresh: Refresh | null;
+  published_version: number | null;
+  open_draft_id: number | null;
+};
+
+export type CardSource = { id: number; url: string; kind_hint: string | null };
+
+export type CardDetail = {
+  card: Card;
+  sources: CardSource[];
+  refreshes: Refresh[];
+  published_version: number | null;
+  open_draft_id: number | null;
+};
+
+export type DraftSummary = {
+  id: number;
+  card_id: number;
+  card_slug: string;
+  card_name: string;
+  version: number;
+  status: "in_review" | "rejected_by_validation";
+  open_items: number;
+  created_at: string;
+};
+
+export type ReviewItem = {
+  id: number;
+  rule_key: string;
+  issue: "new_rule" | "quote_mismatch" | "missing_quote" | "low_confidence" | "changed";
+  detail: string | null;
+  status: "open" | "approved" | "rejected";
+  reviewer: string | null;
+};
+
+export type RuleSource = {
+  id: number;
+  rule_key: string;
+  source_document_id: number | null;
+  quote: string;
+  char_start: number | null;
+  char_end: number | null;
+};
+
+export type DocumentView = {
+  id: number;
+  url: string;
+  kind: string;
+  fetched_at: string;
+  normalised_text: string | null;
+};
+
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+
+export type DraftDetail = {
+  card: Card;
+  id: number;
+  version: number;
+  status: string;
+  rules: { [key: string]: Json };
+  validation_errors: string[] | null;
+  not_stated: { topic: string; note: string }[] | null;
+  model: string | null;
+  prompt_version: string | null;
+  items: ReviewItem[];
+  sources: RuleSource[];
+  documents: DocumentView[];
+};
+
+export type GoldenExample = {
+  id: number;
+  name: string;
+  purchase: {
+    category: string;
+    merchant: string | null;
+    amount: number;
+    date: string;
+    channel: string;
+    international: boolean;
+  };
+  state: Json;
+  expected_units: number;
+  source_note: string;
+  created_by: string;
+};
+
+export type JobRow = {
+  id: number;
+  type: string;
+  status: string;
+  attempts: number;
+  error: string | null;
+  card_name: string | null;
+  url: string | null;
+  updated_at: string | null;
+};
+
+export type GoldenFailure = { name: string; expected: number; actual: number; explanation: string[] };
+
+export type ApiError = { error: string; details: string[]; data?: { [key: string]: Json } };
