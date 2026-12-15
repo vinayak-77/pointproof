@@ -177,3 +177,42 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** none in practice.
 - **Revisit if:** the pipeline ever reads anything uploaded by a user.
 - **Assumptions to confirm:** none.
+
+### D14. Repositories use Spring's `JdbcClient` with plain SQL, not JPA entities
+
+- **Area:** backend, database
+- **Decided by:** Claude (for review), Task 1
+- **Decision:** Each table has a small repository class built on `JdbcClient`, with Java records as rows and SQL written out by hand. JSONB columns are read and written as JSON text.
+- **Why:** the pipeline depends on exact SQL: `FOR UPDATE SKIP LOCKED` for the outbox, `FOR UPDATE` on the refresh row for fan-in, partial unique indexes and `CAST(... AS jsonb)`. With plain SQL these are visible in one place, and there is no lazy loading or dirty checking to reason about inside the locking transactions.
+- **Alternatives considered:**
+  1. JPA entities with Spring Data repositories, as the plan said. Not chosen: locking queries and JSONB need native queries anyway, so JPA would add a second mapping layer without removing SQL.
+  2. jOOQ. Not chosen: a code generator and build step for about a dozen tables.
+- **Trade-off accepted:** more hand-written SQL; covered by integration tests against real Postgres.
+- **Revisit if:** the number of tables and simple CRUD screens grows a lot (F3 onwards); JPA can be used there side by side.
+- **Assumptions to confirm:** none.
+
+### D15. Status columns are text with CHECK constraints
+
+- **Area:** database
+- **Decided by:** Claude (for review), Task 1
+- **Decision:** Every status, kind and issue column is `text` with a `CHECK (... IN (...))` listing the allowed values.
+- **Why:** the allowed values are visible in the schema and enforced by the database, and adding a value is a one-line migration.
+- **Alternatives considered:**
+  1. Postgres `ENUM` types. Not chosen: adding or renaming a value needs `ALTER TYPE`, which is awkward inside migrations and tests.
+  2. No constraint, validated in Java only. Not chosen: a typo in SQL would store an unknown status silently.
+- **Trade-off accepted:** the values are listed twice (SQL and Java constants).
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D16. A few columns beyond the plan's table
+
+- **Area:** database
+- **Decided by:** Claude (for review), Task 1
+- **Decision:** `refresh.extract_job_id` links a refresh to the extract job it produced (or reused); `rule_set.not_stated`, `model` and `prompt_version` keep what the reviewer and the eval need about how a draft was made; `golden_example` names are unique per card; `rule_source` requires document id and both offsets to be all set or all empty.
+- **Why:** each one answers a question a later task asks (which extraction made this draft, with what prompt; which refresh reused an earlier extraction) without parsing job JSON.
+- **Alternatives considered:**
+  1. Keep this only in `job.result` JSON. Not chosen: harder to query and to show on the review page.
+  2. A separate extraction table. Not chosen: one row per draft is already the rule set.
+- **Trade-off accepted:** none.
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
