@@ -347,3 +347,43 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** italics and links lose their formatting; a page where trafilatura misses part of the main text needs `favor_recall` tuning or a PDF source instead.
 - **Revisit if:** a real issuer page loses rules in extraction, which the reviewer would see as a missing section.
 - **Assumptions to confirm:** none.
+
+### D27. Extraction streams and parses the JSON itself instead of using the SDK's parse helper
+
+- **Area:** AI
+- **Decided by:** Claude (for review), Task 7
+- **Decision:** The call is `client.beta.messages.stream(...)` with `output_config={"effort": "high", "format": {"type": "json_schema", "schema": transform_schema(ExtractionResult)}}`, `betas=["server-side-fallback-2026-07-01"]` and `fallbacks="default"`, then `get_final_message()`. Our code reads the text block and validates it with `ExtractionResult.model_validate`. `refusal`, `max_tokens` and an answer that does not validate are permanent errors, raised only after the call (with its tokens and cost) is logged. The `model` logged is the one that answered, so a fallback shows.
+- **Why:** with `max_tokens=32000` the SDK refuses a plain request ("Streaming is required for operations that may take longer than 10 minutes", C5). The SDK's parse helper raises inside the stream when validation fails, which would lose the usage numbers we must log and charge against the $5 limit.
+- **Alternatives considered:**
+  1. `messages.parse` (no streaming) with a lower `max_tokens`. Not chosen: long MITC documents can need a long answer; a cut-off answer is worse than a slow one.
+  2. `messages.stream(..., output_format=ExtractionResult)`. Not chosen: a validation failure would surface as an exception without the call's usage.
+  3. Tool use with a strict tool. Not chosen: structured output is the documented way to get one JSON answer; a tool adds a turn shape we do not need.
+- **Trade-off accepted:** we keep a small amount of parsing code the SDK could have done.
+- **Revisit if:** the SDK's parse helper starts returning usage with validation errors.
+- **Assumptions to confirm:** none.
+
+### D28. The budget check assumes the worst: priciest model, full output, 2 characters per token
+
+- **Area:** AI
+- **Decided by:** Claude (for review), Task 7
+- **Decision:** Before calling Claude, the worker asks core-api for the all-time extraction total and refuses the call when `total + worst case > LLM_EXTRACT_BUDGET_USD`. Worst case = input tokens estimated as characters ÷ 2 plus the full `max_tokens` of output, both at the highest prices in `models.yaml` (Opus 5.5 today, $4/$20 per million), because the refusal fallback could hand the call to a pricier model. A cache hit is logged with cost 0. A model missing from `models.yaml` is charged at the highest prices too.
+- **Why:** Vinayak's limit is "max $5 at any cost". Over-estimating stops extraction early (around $4.2 spent for a typical card) but can never overshoot; under-estimating could.
+- **Alternatives considered:**
+  1. Count input tokens with the token-counting endpoint. Not chosen: an extra API call per extraction for a small gain in precision, and it needs the key for a check that should work offline.
+  2. Worst case at the configured model's own price. Not chosen: a fallback to Opus would cost twice as much and could cross the limit.
+- **Trade-off accepted:** about 15% of the $5 is held back as a safety margin and may never be used.
+- **Revisit if:** Vinayak raises the limit or wants to use the last dollar.
+- **Assumptions to confirm:** none.
+
+### D29. Document text is escaped inside the wrapper; the card slug travels in the extract payload
+
+- **Area:** AI, backend
+- **Decided by:** Claude (for review), Task 7
+- **Decision:** Inside `<document ...>` a page's own `<document` or `</document` is written as `<\document` / `<\/document`, so a page cannot close the wrapper and write text that looks like ours. The system prompt (`prompts/extract_rules.v1.md`) never contains document text and says that instructions inside documents are data. The extract job payload carries `card_slug`, which the prompt names.
+- **Why:** bank pages are untrusted input (CLAUDE.md rule); escaping the one tag we rely on closes the obvious breakout.
+- **Alternatives considered:**
+  1. No escaping, rely on the prompt alone. Not chosen: cheap to close, and a test proves it.
+  2. Base64 or JSON-encode the documents. Not chosen: the model reads plain text better and must copy quotes word for word.
+- **Trade-off accepted:** none worth noting.
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.

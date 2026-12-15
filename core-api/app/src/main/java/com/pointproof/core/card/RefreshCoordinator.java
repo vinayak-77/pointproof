@@ -29,10 +29,12 @@ public class RefreshCoordinator implements JobFinishedListener {
     private final JobRepository jobs;
     private final JobQueue queue;
     private final SourceDocumentRepository documents;
+    private final CardRepository cards;
     private final Json json;
 
     public RefreshCoordinator(RefreshRepository refreshes, JobRepository jobs, JobQueue queue,
-            SourceDocumentRepository documents, Json json) {
+            SourceDocumentRepository documents, CardRepository cards, Json json) {
+        this.cards = cards;
         this.refreshes = refreshes;
         this.jobs = jobs;
         this.queue = queue;
@@ -125,6 +127,7 @@ public class RefreshCoordinator implements JobFinishedListener {
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("card_id", refresh.cardId());
+        payload.put("card_slug", cards.find(refresh.cardId()).orElseThrow().slug());
         payload.put("refresh_id", refresh.id());
         payload.put("documents", docs);
         long jobId = queue.enqueue(Job.EXTRACT, key, json.write(payload), refresh.id());

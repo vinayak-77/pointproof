@@ -37,3 +37,12 @@ Tasks 1 to 12 append from C1, in the format from [README.md](README.md).
 - **What we tried:** `include_formatting=False` (markers still present for bold inside paragraphs); considered trafilatura's XML output and writing the text ourselves (not chosen: it means rebuilding the Markdown writer for tables and headings).
 - **Resolution:** remove `**` from the Markdown before anything else sees it, so the model, the check and the reviewer all read the same plain sentence (D26). A test covers a bold number inside a sentence.
 - **Lesson:** when a check compares two copies of a text, make sure there is only one copy; normalise once, early, and use that everywhere.
+
+### C5. The SDK refused a plain request for a long extraction
+
+- **Task:** Task 7 (F2-S3), 2026-12-15
+- **Problem:** the plan called `messages.parse(...)` with `max_tokens=32000`. Reading the installed `anthropic` 2.21 SDK showed it raises before sending: "Streaming is required for operations that may take longer than 10 minutes", because it budgets about an hour per 128,000 output tokens.
+- **Why it was hard:** the parse helper is the convenient path, and lowering `max_tokens` to fit would risk cutting off long MITC answers, which then fail validation and still cost money.
+- **What we tried:** the streaming helper with `output_format=ExtractionResult` (works, but when the answer fails validation it raises inside the stream and the token usage is lost, so the call could not be charged against the $5 limit).
+- **Resolution:** stream with the structured-output schema in `output_config`, take the final message, and validate it ourselves after logging the usage (D27). Tests cover refusal, cut-off and invalid answers, each logged once and charged.
+- **Lesson:** read the installed SDK, not just its examples; limits like this only show up at your real settings, and cost tracking has to survive the failure paths too.

@@ -197,7 +197,7 @@ class SourceDocumentIntakeIT {
         assertThat(extractJobs()).isEqualTo(1);
         String payload = jdbc.sql("SELECT payload::text FROM job WHERE type = 'terms.extract'").query(String.class)
                 .single();
-        assertThat(payload).contains(SHA_B).doesNotContain(SHA_A);
+        assertThat(payload).contains(SHA_B).doesNotContain(SHA_A).contains("\"card_slug\": \"demo-bank-gold\"");
     }
 
     @Test

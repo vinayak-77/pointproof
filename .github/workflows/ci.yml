@@ -58,5 +58,8 @@ jobs:
       - name: Format check
         run: uv run ruff format --check .
 
+      - name: Rule model matches the schema
+        run: ./scripts/generate_rule_model.sh && git diff --exit-code -- app/extraction/rule_set_model.py
+
       - name: Test
         run: uv run pytest -q
