@@ -387,3 +387,29 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** none worth noting.
 - **Revisit if:** never likely.
 - **Assumptions to confirm:** none.
+
+### D30. The quote check ignores only whitespace runs between words
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 8
+- **Decision:** `QuoteMatcher` collapses every run of whitespace (spaces, tabs, line breaks) to one space in both the document and the quote, then looks for an exact, case-sensitive match and maps it back to offsets in the original text. Nothing else is forgiven: `₹1,500` and `₹ 1,500` are different, as are curly and straight quotes. A citation not found becomes a `quote_mismatch` item and a `rule_source` with no document.
+- **Why:** PDFs break sentences across lines and HTML adds double spaces, which say nothing about whether the model copied the words. Anything beyond whitespace could hide a changed number.
+- **Alternatives considered:**
+  1. Fuzzy matching (edit distance). Not chosen: "4 points" and "5 points" are one edit apart; the check exists to catch exactly that.
+  2. Also ignore spaces inside tokens and Unicode punctuation variants. Not chosen for now: the normaliser (D26) already maps odd spaces; a real mismatch from punctuation would show up in review and can be added with a test.
+- **Trade-off accepted:** a correct quote with a typographic difference is flagged and costs the reviewer one click.
+- **Revisit if:** real cards show many false mismatches of one kind.
+- **Assumptions to confirm:** none.
+
+### D31. Draft intake: one version at a time, idempotent per job, sanity issues never reject
+
+- **Area:** backend, database
+- **Decided by:** Claude (for review), Task 8
+- **Decision:** `POST /internal/rule-drafts` locks the card row, returns the existing draft if one was already created from the same job (a retried callback), assigns the next version, and overwrites `card` and `version` in the rules. Invalid rules are stored as `rejected_by_validation` with the parser's errors and fail the refresh. Valid rules get a `rule_source` per citation, a `new_rule` item per key, `missing_quote`, `quote_mismatch` and `low_confidence` items as found, and `not_stated` in its own column. Sanity limits: multipliers 1 to 20, percents above 0 up to 25, no category both accelerated and excluded from earn, every `not_modelled` quote found. The same checks run again after a reviewer edits a draft (`DraftChecker`).
+- **Why:** the worker can deliver the same result twice (D22); the job id makes that harmless. Sanity issues are often real but unusual terms, so a person decides.
+- **Alternatives considered:**
+  1. A unique index on `created_from_job`. Not chosen: reviewer edits (Task 9) keep the job id on the same row, and the lock is needed for version numbers anyway.
+  2. Reject drafts with sanity issues. Not chosen: a 25x launch offer is rare but possible; rejecting it would lose a correct rule.
+- **Trade-off accepted:** the limits are judgement calls; changing them is a one-line change with a test.
+- **Revisit if:** a real card legitimately exceeds a limit often enough to make the item noise.
+- **Assumptions to confirm:** the limits (20x, 25%) are fine for Indian cards in 2026; Vinayak may know a card that goes beyond.

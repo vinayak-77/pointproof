@@ -43,4 +43,6 @@ dependencies {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	// Tests read the fictional cards in schema/examples (the single source of truth, never a copy).
+	systemProperty("schemaDir", rootDir.resolve("../schema").canonicalPath)
 }
