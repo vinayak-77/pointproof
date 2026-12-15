@@ -1,0 +1,63 @@
+package com.pointproof.core.pipeline;
+
+import com.pointproof.core.card.CardRepository;
+import com.pointproof.core.card.CardSource;
+import com.pointproof.core.job.Job;
+import com.pointproof.core.job.JobRepository;
+import com.pointproof.core.pipeline.InternalPipelineController.IntakeResult;
+import com.pointproof.core.pipeline.InternalPipelineController.NewDocument;
+import com.pointproof.core.support.ApiException;
+import com.pointproof.core.support.Json;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Change check for fetched documents (F2-S2). A document whose hash equals the latest document of the same source is
+ * not stored again, so an unchanged terms page never leads to a second extraction.
+ */
+@Service
+public class SourceDocumentIntake {
+
+    private final SourceDocumentRepository documents;
+    private final CardRepository cards;
+    private final JobRepository jobs;
+    private final Json json;
+
+    public SourceDocumentIntake(SourceDocumentRepository documents, CardRepository cards, JobRepository jobs,
+            Json json) {
+        this.documents = documents;
+        this.cards = cards;
+        this.jobs = jobs;
+        this.json = json;
+    }
+
+    @Transactional
+    public IntakeResult accept(NewDocument request) {
+        Job job = jobs.find(request.jobId()).orElseThrow(() -> ApiException.notFound("job"));
+        if (!Job.FETCH.equals(job.type())) {
+            throw ApiException.badRequest("not a fetch job", List.of("job " + job.id() + " is " + job.type()));
+        }
+        long payloadSource = json.read(job.payload()).get("card_source_id").asLong();
+        if (payloadSource != request.cardSourceId()) {
+            throw ApiException.badRequest("card_source_id does not match the job",
+                    List.of("job is for source " + payloadSource));
+        }
+        CardSource source = cards.findSource(request.cardSourceId())
+                .orElseThrow(() -> ApiException.notFound("card source"));
+        Optional<SourceDocument> latest = documents.latestForSource(source.id());
+        if (latest.isPresent() && latest.get().sha256().equals(request.sha256())) {
+            return new IntakeResult(false, latest.get().id());
+        }
+        long id = documents.insert(source.cardId(), source.id(), request.url(), request.kind(), request.sha256(),
+                request.objectKey());
+        return new IntakeResult(true, id);
+    }
+
+    @Transactional
+    public void saveText(long id, String text) {
+        documents.find(id).orElseThrow(() -> ApiException.notFound("source document"));
+        documents.saveNormalisedText(id, text);
+    }
+}

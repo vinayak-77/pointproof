@@ -294,3 +294,42 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** a job can run twice (handler finished, report lost); handlers are idempotent (content-addressed storage, upserts in core-api).
 - **Revisit if:** extraction volume grows so a long extraction blocks fetches; then run a worker per stream.
 - **Assumptions to confirm:** none.
+
+### D23. The change check runs in core-api and checks the job owns the source
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 5
+- **Decision:** `POST /internal/source-documents` compares the hash with the latest document of the same `card_source`. Same hash: nothing is stored and the answer is `{changed: false, source_document_id: <the existing document>}`. New hash: a row is inserted and `changed: true`. The endpoint refuses a `job_id` that is not a fetch job or whose payload names another source (400). The worker puts `changed`, `source_document_id`, `sha256` and `kind` in the job result; the fan-in reads `changed`.
+- **Why:** core-api owns the documents table, so it is the only place that can compare with the latest stored hash inside a transaction. Returning the existing id lets the job result always point at the document the fetch saw.
+- **Alternatives considered:**
+  1. The worker asks for the latest hash first, then decides. Not chosen: two calls and a race between them.
+  2. Store every fetch, even identical ones. Not chosen: the table would grow daily with copies, and "latest document" would change without the content changing.
+- **Trade-off accepted:** a page that changes back to an older version (A, B, A) is stored again as new, which is correct: the latest content changed.
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D24. Unchanged documents are still extracted if their last extraction failed
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 5
+- **Decision:** When every fetch of a refresh is unchanged, the refresh is `unchanged` only if the extract job for the card's current documents succeeded. If that job failed (for example the budget stop) or never existed, the fan-in queues it again (the existing job is reset and republished). A finished extract job updates every refresh linked to it, not only the one that created it, because two refreshes can share one extract job (same documents, same key).
+- **Why:** without this, a card whose first extraction failed could never get a draft: every later refresh would see "unchanged" and stop. The shared-job case was found by a test: the second refresh stayed `extracting` forever (C3).
+- **Alternatives considered:**
+  1. Mark unchanged regardless; the admin retries the failed job from the dead-letter list. Not chosen: a "Refresh" button that silently does nothing is confusing.
+  2. Always extract on a manual refresh. Not chosen: pays for the same extraction again (the cache would save it, but the rule is clearer in the fan-in).
+- **Trade-off accepted:** a refresh after a budget stop queues the extraction again, which will stop again until the budget is raised; the error says why.
+- **Revisit if:** refreshes become scheduled and noisy.
+- **Assumptions to confirm:** none.
+
+### D25. Fetch rules: same site only, robots.txt on every hop, 429 retried
+
+- **Area:** AI service
+- **Decided by:** Claude (for review), Task 5
+- **Decision:** Redirects are followed by hand (at most 5), each hop through the robots.txt check and the per-domain slot, and only to `https` on the same registrable domain. The registrable domain is the last two labels, or three when the second-to-last is `co`, `com`, `net`, `org`, `gov`, `ac`, `edu`, `nic`, `firm`, `gen` or `ind` under a two-letter country code (`hsbc.co.in`). robots.txt: a 4xx means no rules, a 5xx means "disallow all" cached for one hour (RFC 9309). HTTP 429 is retryable like a 5xx. The 15 MB limit is checked while streaming, so a large file is never held in memory whole.
+- **Why:** the allow-list (D19) checks the URL the admin typed; a redirect must not take the bot to a site that was never approved.
+- **Alternatives considered:**
+  1. The `tldextract` or public-suffix list package. Not chosen: it downloads the suffix list at runtime or ships a large snapshot; four issuer domains do not need it.
+  2. Let httpx follow redirects. Not chosen: hops would skip robots.txt and politeness, and the site check would happen after the fact.
+- **Trade-off accepted:** an unusual suffix (for example `bank.gov.uk` style hosts not in the list) is judged by its last two labels, which is stricter, never looser, for redirects.
+- **Revisit if:** an issuer outside India with a rare suffix is added.
+- **Assumptions to confirm:** none.

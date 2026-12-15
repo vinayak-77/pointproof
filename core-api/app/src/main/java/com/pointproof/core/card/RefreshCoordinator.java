@@ -42,17 +42,15 @@ public class RefreshCoordinator implements JobFinishedListener {
 
     @Override
     public void onJobFinished(Job job) {
+        if (Job.EXTRACT.equals(job.type())) {
+            refreshes.finishExtracting(job.id(), "failed".equals(job.status()) ? "failed" : "done");
+            return;
+        }
         if (job.refreshId() == null) {
             return;
         }
         Refresh refresh = refreshes.findForUpdate(job.refreshId()).orElse(null);
         if (refresh == null) {
-            return;
-        }
-        if (Job.EXTRACT.equals(job.type())) {
-            if ("failed".equals(job.status()) && "extracting".equals(refresh.status())) {
-                refreshes.updateStatus(refresh.id(), "failed");
-            }
             return;
         }
         if (!"fetching".equals(refresh.status())) {
@@ -64,10 +62,16 @@ public class RefreshCoordinator implements JobFinishedListener {
         }
         boolean anyChanged = fetches.stream().anyMatch(this::changed);
         boolean allFailed = fetches.stream().allMatch(j -> "failed".equals(j.status()));
-        if (!anyChanged) {
-            refreshes.updateStatus(refresh.id(), allFailed ? "failed" : "unchanged");
+        if (allFailed) {
+            refreshes.updateStatus(refresh.id(), "failed");
             return;
         }
+        if (!anyChanged && alreadyExtracted(refresh.cardId())) {
+            refreshes.updateStatus(refresh.id(), "unchanged");
+            return;
+        }
+        // Something changed, or nothing changed but these documents were never extracted successfully (an earlier
+        // extract failed): queue it, or reuse the existing job for the same documents.
         queueExtract(refresh);
     }
 
@@ -79,9 +83,22 @@ public class RefreshCoordinator implements JobFinishedListener {
         return result.has("changed") && result.get("changed").asBoolean();
     }
 
+    /** True when there is nothing to extract, or the card's latest documents were already extracted successfully. */
+    private boolean alreadyExtracted(long cardId) {
+        List<SourceDocument> latest = documents.latestForCard(cardId);
+        if (latest.isEmpty()) {
+            return true;
+        }
+        return jobs.findByKey(extractKey(cardId, latest)).map(j -> "succeeded".equals(j.status())).orElse(false);
+    }
+
+    private static String extractKey(long cardId, List<SourceDocument> latest) {
+        return "extract:" + cardId + ":" + combinedHash(latest);
+    }
+
     private void queueExtract(Refresh refresh) {
         List<SourceDocument> latest = documents.latestForCard(refresh.cardId());
-        String key = "extract:" + refresh.cardId() + ":" + combinedHash(latest);
+        String key = extractKey(refresh.cardId(), latest);
         Optional<Job> existing = jobs.findByKey(key);
         if (existing.isPresent()) {
             Job job = existing.get();

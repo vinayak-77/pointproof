@@ -47,4 +47,10 @@ public class RefreshRepository {
     public void linkExtractJob(long id, long jobId) {
         jdbc.sql("UPDATE refresh SET extract_job_id = :job WHERE id = :id").param("id", id).param("job", jobId).update();
     }
+
+    /** Every refresh waiting on this extract job (it can be shared when two refreshes saw the same documents). */
+    public void finishExtracting(long extractJobId, String status) {
+        jdbc.sql("UPDATE refresh SET status = :status WHERE extract_job_id = :job AND status = 'extracting'")
+                .param("job", extractJobId).param("status", status).update();
+    }
 }
