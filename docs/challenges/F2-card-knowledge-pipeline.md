@@ -28,3 +28,12 @@ Tasks 1 to 12 append from C1, in the format from [README.md](README.md).
 - **What we tried:** setting `done` on the job's own refresh (fixed the test, but left a second refresh linked to the same job stuck); then updating every refresh linked to the job.
 - **Resolution:** a finished extract job sets every linked refresh in `extracting` to `done` or `failed`. While there, a related gap was closed: a refresh where nothing changed now still queues the extraction if the last one for those documents failed (D24).
 - **Lesson:** when two records share one piece of work, the work's completion must update all of them; test the second run, not just the first.
+
+### C4. Bold text inside a sentence would have broken word-for-word quotes
+
+- **Task:** Task 6 (F2-S3), 2026-12-15
+- **Problem:** trying trafilatura on the Demo Bank page with one bold number (`Earn <b>4</b> Reward Points`) gave `Earn **4** Reward Points`, even with formatting output switched off. The model would quote the sentence as it reads it, `Earn 4 Reward Points`, and the quote check (Task 8) would report a mismatch on a correct rule.
+- **Why it was hard:** banks bold the important numbers, which are exactly the ones we quote; and the same text is shown to the model, so cleaning it only for the check would leave the two out of step.
+- **What we tried:** `include_formatting=False` (markers still present for bold inside paragraphs); considered trafilatura's XML output and writing the text ourselves (not chosen: it means rebuilding the Markdown writer for tables and headings).
+- **Resolution:** remove `**` from the Markdown before anything else sees it, so the model, the check and the reviewer all read the same plain sentence (D26). A test covers a bold number inside a sentence.
+- **Lesson:** when a check compares two copies of a text, make sure there is only one copy; normalise once, early, and use that everywhere.

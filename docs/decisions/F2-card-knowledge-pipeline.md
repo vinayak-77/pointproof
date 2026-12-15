@@ -333,3 +333,17 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** an unusual suffix (for example `bank.gov.uk` style hosts not in the list) is judged by its last two labels, which is stricter, never looser, for redirects.
 - **Revisit if:** an issuer outside India with a rare suffix is added.
 - **Assumptions to confirm:** none.
+
+### D26. Normalised text: trafilatura Markdown for HTML, pdfplumber per page for PDF, no OCR
+
+- **Area:** AI service
+- **Decided by:** Claude (for review), Task 6
+- **Decision:** HTML goes through `trafilatura.extract(output_format="markdown", include_tables=True, favor_recall=True)`; every heading level becomes a line starting `## `, bold markers (`**`) are removed, tables stay as Markdown rows. PDFs go through `pdfplumber` page by page with a `[page N]` line before each page. Then NFC, odd spaces (no-break, thin, zero-width) to plain spaces or nothing, runs of spaces collapsed, at most one blank line. A PDF with no text layer (a scan) is a permanent error, not OCR'd.
+- **Why:** the text is shared by the model, the quote check and the reviewer, so it must be stable and close to what the bank wrote. Markdown keeps headings and fee tables, which carry many of the rules.
+- **Alternatives considered:**
+  1. BeautifulSoup `get_text()`. Not chosen: keeps menus, footers and cookie banners, which waste tokens and invite false quotes.
+  2. OCR (Tesseract) for scanned PDFs. Not chosen: the four allow-listed issuers publish text PDFs; OCR errors would also break word-for-word quotes. A scan fails loudly instead.
+  3. Keep bold markers. Not chosen: `Earn **4** Reward Points` would make the quote `Earn 4 Reward Points` fail the check (C4).
+- **Trade-off accepted:** italics and links lose their formatting; a page where trafilatura misses part of the main text needs `favor_recall` tuning or a PDF source instead.
+- **Revisit if:** a real issuer page loses rules in extraction, which the reviewer would see as a missing section.
+- **Assumptions to confirm:** none.
