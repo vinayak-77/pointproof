@@ -1,6 +1,14 @@
 spring:
   application:
     name: core-api
+  config:
+    import: classpath:issuers.yml
+  jackson:
+    # The public and internal APIs use snake_case JSON, like the rule schema.
+    property-naming-strategy: SNAKE_CASE
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
   # Local defaults match infra/docker-compose.yml. The password has no default: set POSTGRES_PASSWORD in the environment.
   # Tests ignore these values; Testcontainers' @ServiceConnection supplies the connection.
   datasource:
@@ -15,3 +23,9 @@ management:
     web:
       exposure:
         include: health
+
+pointproof:
+  security:
+    # Bearer tokens (F2 D5). No defaults: set them in .env. Blank tokens reject every request.
+    admin-token: ${ADMIN_API_TOKEN:}
+    service-token: ${SERVICE_TOKEN:}

@@ -18,9 +18,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest
 @Import(TestContainersConfig.class)
+@ActiveProfiles("test")
 class PipelineSchemaIT {
 
     @Autowired JdbcClient jdbc;

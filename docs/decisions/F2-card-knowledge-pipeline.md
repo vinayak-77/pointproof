@@ -216,3 +216,42 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** none.
 - **Revisit if:** never likely.
 - **Assumptions to confirm:** none.
+
+### D17. A token filter maps bearer tokens to roles; a missing or wrong token is 401, a wrong role is 403
+
+- **Area:** security
+- **Decided by:** Claude (for review), Task 2
+- **Decision:** `TokenAuthFilter` compares the bearer token in constant time with the configured admin and service tokens and sets `ROLE_ADMIN` or `ROLE_SERVICE`. A blank configured token never matches, so a missing `.env` value locks the API rather than opening it. Sessions, CSRF, form login and HTTP Basic are off; unauthenticated requests get 401, authenticated requests to the other area get 403. `/actuator/health` and the read-only `/api/v1/cards/**` are open; everything else is denied.
+- **Why:** the smallest real access control before F3 (D5), built on Spring Security so F3 only swaps how the role is obtained.
+- **Alternatives considered:**
+  1. Spring Security's OAuth2 resource server with signed JWTs. Not chosen: needs an issuer and keys, which is F3's job.
+  2. A plain servlet filter outside Spring Security. Not chosen: F3 would have to move everything into Spring Security later.
+- **Trade-off accepted:** a leaked admin token gives full admin access until it is rotated in `.env`.
+- **Revisit if:** F3 starts.
+- **Assumptions to confirm:** none.
+
+### D18. The HTTP APIs use snake_case JSON everywhere
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 2
+- **Decision:** `spring.jackson.property-naming-strategy: SNAKE_CASE` for every request and response.
+- **Why:** the rule schema, the Python service and the plan all use snake_case; one convention across services avoids a mapping layer in `ai-service` and in `web/`.
+- **Alternatives considered:**
+  1. Java's default camelCase. Not chosen: the AI service and rule JSON would mix two styles.
+  2. `@JsonNaming` on each DTO. Not chosen: easy to forget on a new record.
+- **Trade-off accepted:** Java record names and JSON names differ (`cardId` ↔ `card_id`).
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D19. The issuer allow-list is its own config file, and tests use their own list
+
+- **Area:** security
+- **Decided by:** Claude (for review), Task 2
+- **Decision:** `issuers.yml` (imported by `application.yml`) lists `americanexpress.com`, `icicibank.com`, `hsbc.co.in` and `hdfcbank.com`; the `test` profile lists `demo-bank.example`. URLs must be https, port 443, no user info, host equal to a domain or a subdomain of it. Duplicate URLs in one request are rejected.
+- **Why:** adding a bank is a one-line, reviewable change in one file, and tests never depend on real bank domains.
+- **Alternatives considered:**
+  1. A database table edited from the admin page. Not chosen: adding an issuer is rare and should go through code review.
+  2. Allow any https URL and rely on review. Not chosen: the fetcher would follow anything an admin pastes, including internal addresses.
+- **Trade-off accepted:** a new bank needs a deploy.
+- **Revisit if:** the catalogue grows past about 20 issuers.
+- **Assumptions to confirm:** none.
