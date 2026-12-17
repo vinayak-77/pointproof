@@ -177,3 +177,356 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** none in practice.
 - **Revisit if:** the pipeline ever reads anything uploaded by a user.
 - **Assumptions to confirm:** none.
+
+### D14. Repositories use Spring's `JdbcClient` with plain SQL, not JPA entities
+
+- **Area:** backend, database
+- **Decided by:** Claude (for review), Task 1
+- **Decision:** Each table has a small repository class built on `JdbcClient`, with Java records as rows and SQL written out by hand. JSONB columns are read and written as JSON text.
+- **Why:** the pipeline depends on exact SQL: `FOR UPDATE SKIP LOCKED` for the outbox, `FOR UPDATE` on the refresh row for fan-in, partial unique indexes and `CAST(... AS jsonb)`. With plain SQL these are visible in one place, and there is no lazy loading or dirty checking to reason about inside the locking transactions.
+- **Alternatives considered:**
+  1. JPA entities with Spring Data repositories, as the plan said. Not chosen: locking queries and JSONB need native queries anyway, so JPA would add a second mapping layer without removing SQL.
+  2. jOOQ. Not chosen: a code generator and build step for about a dozen tables.
+- **Trade-off accepted:** more hand-written SQL; covered by integration tests against real Postgres.
+- **Revisit if:** the number of tables and simple CRUD screens grows a lot (F3 onwards); JPA can be used there side by side.
+- **Assumptions to confirm:** none.
+
+### D15. Status columns are text with CHECK constraints
+
+- **Area:** database
+- **Decided by:** Claude (for review), Task 1
+- **Decision:** Every status, kind and issue column is `text` with a `CHECK (... IN (...))` listing the allowed values.
+- **Why:** the allowed values are visible in the schema and enforced by the database, and adding a value is a one-line migration.
+- **Alternatives considered:**
+  1. Postgres `ENUM` types. Not chosen: adding or renaming a value needs `ALTER TYPE`, which is awkward inside migrations and tests.
+  2. No constraint, validated in Java only. Not chosen: a typo in SQL would store an unknown status silently.
+- **Trade-off accepted:** the values are listed twice (SQL and Java constants).
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D16. A few columns beyond the plan's table
+
+- **Area:** database
+- **Decided by:** Claude (for review), Task 1
+- **Decision:** `refresh.extract_job_id` links a refresh to the extract job it produced (or reused); `rule_set.not_stated`, `model` and `prompt_version` keep what the reviewer and the eval need about how a draft was made; `golden_example` names are unique per card; `rule_source` requires document id and both offsets to be all set or all empty.
+- **Why:** each one answers a question a later task asks (which extraction made this draft, with what prompt; which refresh reused an earlier extraction) without parsing job JSON.
+- **Alternatives considered:**
+  1. Keep this only in `job.result` JSON. Not chosen: harder to query and to show on the review page.
+  2. A separate extraction table. Not chosen: one row per draft is already the rule set.
+- **Trade-off accepted:** none.
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D17. A token filter maps bearer tokens to roles; a missing or wrong token is 401, a wrong role is 403
+
+- **Area:** security
+- **Decided by:** Claude (for review), Task 2
+- **Decision:** `TokenAuthFilter` compares the bearer token in constant time with the configured admin and service tokens and sets `ROLE_ADMIN` or `ROLE_SERVICE`. A blank configured token never matches, so a missing `.env` value locks the API rather than opening it. Sessions, CSRF, form login and HTTP Basic are off; unauthenticated requests get 401, authenticated requests to the other area get 403. `/actuator/health` and the read-only `/api/v1/cards/**` are open; everything else is denied.
+- **Why:** the smallest real access control before F3 (D5), built on Spring Security so F3 only swaps how the role is obtained.
+- **Alternatives considered:**
+  1. Spring Security's OAuth2 resource server with signed JWTs. Not chosen: needs an issuer and keys, which is F3's job.
+  2. A plain servlet filter outside Spring Security. Not chosen: F3 would have to move everything into Spring Security later.
+- **Trade-off accepted:** a leaked admin token gives full admin access until it is rotated in `.env`.
+- **Revisit if:** F3 starts.
+- **Assumptions to confirm:** none.
+
+### D18. The HTTP APIs use snake_case JSON everywhere
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 2
+- **Decision:** `spring.jackson.property-naming-strategy: SNAKE_CASE` for every request and response.
+- **Why:** the rule schema, the Python service and the plan all use snake_case; one convention across services avoids a mapping layer in `ai-service` and in `web/`.
+- **Alternatives considered:**
+  1. Java's default camelCase. Not chosen: the AI service and rule JSON would mix two styles.
+  2. `@JsonNaming` on each DTO. Not chosen: easy to forget on a new record.
+- **Trade-off accepted:** Java record names and JSON names differ (`cardId` ↔ `card_id`).
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D19. The issuer allow-list is its own config file, and tests use their own list
+
+- **Area:** security
+- **Decided by:** Claude (for review), Task 2
+- **Decision:** `issuers.yml` (imported by `application.yml`) lists `americanexpress.com`, `icicibank.com`, `hsbc.co.in` and `hdfcbank.com`; the `test` profile lists `demo-bank.example`. URLs must be https, port 443, no user info, host equal to a domain or a subdomain of it. Duplicate URLs in one request are rejected.
+- **Why:** adding a bank is a one-line, reviewable change in one file, and tests never depend on real bank domains.
+- **Alternatives considered:**
+  1. A database table edited from the admin page. Not chosen: adding an issuer is rare and should go through code review.
+  2. Allow any https URL and rely on review. Not chosen: the fetcher would follow anything an admin pastes, including internal addresses.
+- **Trade-off accepted:** a new bank needs a deploy.
+- **Revisit if:** the catalogue grows past about 20 issuers.
+- **Assumptions to confirm:** none.
+
+### D20. The relay publishes inside the database transaction, so delivery is at least once
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 3
+- **Decision:** `OutboxRelay.publishBatch()` locks up to 50 rows with `FOR UPDATE SKIP LOCKED`, runs `XADD` for each, marks them published and commits. If Redis fails, the transaction rolls back and the rows are retried next second. A crash after `XADD` but before commit can publish a row twice; the worker's `start` call returns 409 for a finished job and the handlers are idempotent, so a duplicate is harmless. The relay and the retry scheduler can be switched off with `pointproof.jobs.scheduling-enabled` (off in tests, which call them directly).
+- **Why:** exactly-once delivery between Postgres and Redis is not possible without two-phase commit; at-least-once plus idempotent consumers is the standard outbox trade-off.
+- **Alternatives considered:**
+  1. Mark rows published first, then `XADD` after commit. Not chosen: a crash in between loses the job silently.
+  2. Debezium or logical replication to stream the outbox. Not chosen: another service to run for a handful of jobs a day.
+- **Trade-off accepted:** rare duplicate messages, handled by the worker.
+- **Revisit if:** never likely at this scale.
+- **Assumptions to confirm:** none.
+
+### D21. A refresh fails only when every fetch fails; one failed URL does not block extraction
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 3
+- **Decision:** When a fetch job ends (succeeded or failed), the fan-in checks whether all fetches of the refresh are finished. If any changed, the extract job is queued with the card's latest documents. If none changed, the refresh is `unchanged`, or `failed` when every fetch failed. A failed extract job fails the refresh. A failed fetch still shows in the dead-letter list.
+- **Why:** the plan said both "the job's refresh is marked failed" (Task 3) and "one fetch fails permanently and the other changed → extract still queued" (Task 5). The second is what a reviewer wants: one broken link should not stop a card's update; the latest earlier copy of that document is still used.
+- **Alternatives considered:**
+  1. Any failed fetch fails the refresh. Not chosen: a single flaky PDF link would block every update to the card.
+  2. Extract only the documents that changed. Not chosen: extraction needs the whole card's terms, so unchanged documents are included from their last fetch.
+- **Trade-off accepted:** a draft can be made from a mix of fresh and older documents; each rule's quote shows which document it came from.
+- **Revisit if:** reviewers find drafts built on stale documents confusing.
+- **Assumptions to confirm:** none.
+
+### D22. The worker acknowledges a message only after its outcome reached core-api
+
+- **Area:** AI service, backend
+- **Decided by:** Claude (for review), Task 4
+- **Decision:** For each message the worker calls `start` (a 409 means a duplicate: acknowledge and drop), runs the handler, reports `succeed` or `fail-attempt` (`PermanentError` is not retryable, every other exception is), then `XACK`s. If the report itself fails because core-api is down, the message stays pending and `XAUTOCLAIM` (10 minutes idle) picks it up again. One consumer reads both streams; `httpx2` is the HTTP client (the fork the Anthropic SDK uses) and `boto3` the S3 client, run in a thread.
+- **Why:** acknowledging before the report would lose the outcome if core-api were down; acknowledging after it keeps Redis and Postgres consistent without Redis tracking attempts (D6).
+- **Alternatives considered:**
+  1. Acknowledge as soon as the message is read. Not chosen: a crash mid-job would lose the job until someone retried it by hand.
+  2. One consumer process per stream. Not chosen: two processes to run locally for a few jobs a day; the stream split already keeps job types apart, and a second worker can be started any time.
+- **Trade-off accepted:** a job can run twice (handler finished, report lost); handlers are idempotent (content-addressed storage, upserts in core-api).
+- **Revisit if:** extraction volume grows so a long extraction blocks fetches; then run a worker per stream.
+- **Assumptions to confirm:** none.
+
+### D23. The change check runs in core-api and checks the job owns the source
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 5
+- **Decision:** `POST /internal/source-documents` compares the hash with the latest document of the same `card_source`. Same hash: nothing is stored and the answer is `{changed: false, source_document_id: <the existing document>}`. New hash: a row is inserted and `changed: true`. The endpoint refuses a `job_id` that is not a fetch job or whose payload names another source (400). The worker puts `changed`, `source_document_id`, `sha256` and `kind` in the job result; the fan-in reads `changed`.
+- **Why:** core-api owns the documents table, so it is the only place that can compare with the latest stored hash inside a transaction. Returning the existing id lets the job result always point at the document the fetch saw.
+- **Alternatives considered:**
+  1. The worker asks for the latest hash first, then decides. Not chosen: two calls and a race between them.
+  2. Store every fetch, even identical ones. Not chosen: the table would grow daily with copies, and "latest document" would change without the content changing.
+- **Trade-off accepted:** a page that changes back to an older version (A, B, A) is stored again as new, which is correct: the latest content changed.
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D24. Unchanged documents are still extracted if their last extraction failed
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 5
+- **Decision:** When every fetch of a refresh is unchanged, the refresh is `unchanged` only if the extract job for the card's current documents succeeded. If that job failed (for example the budget stop) or never existed, the fan-in queues it again (the existing job is reset and republished). A finished extract job updates every refresh linked to it, not only the one that created it, because two refreshes can share one extract job (same documents, same key).
+- **Why:** without this, a card whose first extraction failed could never get a draft: every later refresh would see "unchanged" and stop. The shared-job case was found by a test: the second refresh stayed `extracting` forever (C3).
+- **Alternatives considered:**
+  1. Mark unchanged regardless; the admin retries the failed job from the dead-letter list. Not chosen: a "Refresh" button that silently does nothing is confusing.
+  2. Always extract on a manual refresh. Not chosen: pays for the same extraction again (the cache would save it, but the rule is clearer in the fan-in).
+- **Trade-off accepted:** a refresh after a budget stop queues the extraction again, which will stop again until the budget is raised; the error says why.
+- **Revisit if:** refreshes become scheduled and noisy.
+- **Assumptions to confirm:** none.
+
+### D25. Fetch rules: same site only, robots.txt on every hop, 429 retried
+
+- **Area:** AI service
+- **Decided by:** Claude (for review), Task 5
+- **Decision:** Redirects are followed by hand (at most 5), each hop through the robots.txt check and the per-domain slot, and only to `https` on the same registrable domain. The registrable domain is the last two labels, or three when the second-to-last is `co`, `com`, `net`, `org`, `gov`, `ac`, `edu`, `nic`, `firm`, `gen` or `ind` under a two-letter country code (`hsbc.co.in`). robots.txt: a 4xx means no rules, a 5xx means "disallow all" cached for one hour (RFC 9309). HTTP 429 is retryable like a 5xx. The 15 MB limit is checked while streaming, so a large file is never held in memory whole.
+- **Why:** the allow-list (D19) checks the URL the admin typed; a redirect must not take the bot to a site that was never approved.
+- **Alternatives considered:**
+  1. The `tldextract` or public-suffix list package. Not chosen: it downloads the suffix list at runtime or ships a large snapshot; four issuer domains do not need it.
+  2. Let httpx follow redirects. Not chosen: hops would skip robots.txt and politeness, and the site check would happen after the fact.
+- **Trade-off accepted:** an unusual suffix (for example `bank.gov.uk` style hosts not in the list) is judged by its last two labels, which is stricter, never looser, for redirects.
+- **Revisit if:** an issuer outside India with a rare suffix is added.
+- **Assumptions to confirm:** none.
+
+### D26. Normalised text: trafilatura Markdown for HTML, pdfplumber per page for PDF, no OCR
+
+- **Area:** AI service
+- **Decided by:** Claude (for review), Task 6
+- **Decision:** HTML goes through `trafilatura.extract(output_format="markdown", include_tables=True, favor_recall=True)`; every heading level becomes a line starting `## `, bold markers (`**`) are removed, tables stay as Markdown rows. PDFs go through `pdfplumber` page by page with a `[page N]` line before each page. Then NFC, odd spaces (no-break, thin, zero-width) to plain spaces or nothing, runs of spaces collapsed, at most one blank line. A PDF with no text layer (a scan) is a permanent error, not OCR'd.
+- **Why:** the text is shared by the model, the quote check and the reviewer, so it must be stable and close to what the bank wrote. Markdown keeps headings and fee tables, which carry many of the rules.
+- **Alternatives considered:**
+  1. BeautifulSoup `get_text()`. Not chosen: keeps menus, footers and cookie banners, which waste tokens and invite false quotes.
+  2. OCR (Tesseract) for scanned PDFs. Not chosen: the four allow-listed issuers publish text PDFs; OCR errors would also break word-for-word quotes. A scan fails loudly instead.
+  3. Keep bold markers. Not chosen: `Earn **4** Reward Points` would make the quote `Earn 4 Reward Points` fail the check (C4).
+- **Trade-off accepted:** italics and links lose their formatting; a page where trafilatura misses part of the main text needs `favor_recall` tuning or a PDF source instead.
+- **Revisit if:** a real issuer page loses rules in extraction, which the reviewer would see as a missing section.
+- **Assumptions to confirm:** none.
+
+### D27. Extraction streams and parses the JSON itself instead of using the SDK's parse helper
+
+- **Area:** AI
+- **Decided by:** Claude (for review), Task 7
+- **Decision:** The call is `client.beta.messages.stream(...)` with `output_config={"effort": "high", "format": {"type": "json_schema", "schema": transform_schema(ExtractionResult)}}`, `betas=["server-side-fallback-2026-07-01"]` and `fallbacks="default"`, then `get_final_message()`. Our code reads the text block and validates it with `ExtractionResult.model_validate`. `refusal`, `max_tokens` and an answer that does not validate are permanent errors, raised only after the call (with its tokens and cost) is logged. The `model` logged is the one that answered, so a fallback shows.
+- **Why:** with `max_tokens=32000` the SDK refuses a plain request ("Streaming is required for operations that may take longer than 10 minutes", C5). The SDK's parse helper raises inside the stream when validation fails, which would lose the usage numbers we must log and charge against the $5 limit.
+- **Alternatives considered:**
+  1. `messages.parse` (no streaming) with a lower `max_tokens`. Not chosen: long MITC documents can need a long answer; a cut-off answer is worse than a slow one.
+  2. `messages.stream(..., output_format=ExtractionResult)`. Not chosen: a validation failure would surface as an exception without the call's usage.
+  3. Tool use with a strict tool. Not chosen: structured output is the documented way to get one JSON answer; a tool adds a turn shape we do not need.
+- **Trade-off accepted:** we keep a small amount of parsing code the SDK could have done.
+- **Revisit if:** the SDK's parse helper starts returning usage with validation errors.
+- **Assumptions to confirm:** none.
+
+### D28. The budget check assumes the worst: priciest model, full output, 2 characters per token
+
+- **Area:** AI
+- **Decided by:** Claude (for review), Task 7
+- **Decision:** Before calling Claude, the worker asks core-api for the all-time extraction total and refuses the call when `total + worst case > LLM_EXTRACT_BUDGET_USD`. Worst case = input tokens estimated as characters ÷ 2 plus the full `max_tokens` of output, both at the highest prices in `models.yaml` (Opus 5.5 today, $4/$20 per million), because the refusal fallback could hand the call to a pricier model. A cache hit is logged with cost 0. A model missing from `models.yaml` is charged at the highest prices too.
+- **Why:** Vinayak's limit is "max $5 at any cost". Over-estimating stops extraction early (around $4.2 spent for a typical card) but can never overshoot; under-estimating could.
+- **Alternatives considered:**
+  1. Count input tokens with the token-counting endpoint. Not chosen: an extra API call per extraction for a small gain in precision, and it needs the key for a check that should work offline.
+  2. Worst case at the configured model's own price. Not chosen: a fallback to Opus would cost twice as much and could cross the limit.
+- **Trade-off accepted:** about 15% of the $5 is held back as a safety margin and may never be used.
+- **Revisit if:** Vinayak raises the limit or wants to use the last dollar.
+- **Assumptions to confirm:** none.
+
+### D29. Document text is escaped inside the wrapper; the card slug travels in the extract payload
+
+- **Area:** AI, backend
+- **Decided by:** Claude (for review), Task 7
+- **Decision:** Inside `<document ...>` a page's own `<document` or `</document` is written as `<\document` / `<\/document`, so a page cannot close the wrapper and write text that looks like ours. The system prompt (`prompts/extract_rules.v1.md`) never contains document text and says that instructions inside documents are data. The extract job payload carries `card_slug`, which the prompt names.
+- **Why:** bank pages are untrusted input (CLAUDE.md rule); escaping the one tag we rely on closes the obvious breakout.
+- **Alternatives considered:**
+  1. No escaping, rely on the prompt alone. Not chosen: cheap to close, and a test proves it.
+  2. Base64 or JSON-encode the documents. Not chosen: the model reads plain text better and must copy quotes word for word.
+- **Trade-off accepted:** none worth noting.
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D30. The quote check ignores only whitespace runs between words
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 8
+- **Decision:** `QuoteMatcher` collapses every run of whitespace (spaces, tabs, line breaks) to one space in both the document and the quote, then looks for an exact, case-sensitive match and maps it back to offsets in the original text. Nothing else is forgiven: `₹1,500` and `₹ 1,500` are different, as are curly and straight quotes. A citation not found becomes a `quote_mismatch` item and a `rule_source` with no document.
+- **Why:** PDFs break sentences across lines and HTML adds double spaces, which say nothing about whether the model copied the words. Anything beyond whitespace could hide a changed number.
+- **Alternatives considered:**
+  1. Fuzzy matching (edit distance). Not chosen: "4 points" and "5 points" are one edit apart; the check exists to catch exactly that.
+  2. Also ignore spaces inside tokens and Unicode punctuation variants. Not chosen for now: the normaliser (D26) already maps odd spaces; a real mismatch from punctuation would show up in review and can be added with a test.
+- **Trade-off accepted:** a correct quote with a typographic difference is flagged and costs the reviewer one click.
+- **Revisit if:** real cards show many false mismatches of one kind.
+- **Assumptions to confirm:** none.
+
+### D31. Draft intake: one version at a time, idempotent per job, sanity issues never reject
+
+- **Area:** backend, database
+- **Decided by:** Claude (for review), Task 8
+- **Decision:** `POST /internal/rule-drafts` locks the card row, returns the existing draft if one was already created from the same job (a retried callback), assigns the next version, and overwrites `card` and `version` in the rules. Invalid rules are stored as `rejected_by_validation` with the parser's errors and fail the refresh. Valid rules get a `rule_source` per citation, a `new_rule` item per key, `missing_quote`, `quote_mismatch` and `low_confidence` items as found, and `not_stated` in its own column. Sanity limits: multipliers 1 to 20, percents above 0 up to 25, no category both accelerated and excluded from earn, every `not_modelled` quote found. The same checks run again after a reviewer edits a draft (`DraftChecker`).
+- **Why:** the worker can deliver the same result twice (D22); the job id makes that harmless. Sanity issues are often real but unusual terms, so a person decides.
+- **Alternatives considered:**
+  1. A unique index on `created_from_job`. Not chosen: reviewer edits (Task 9) keep the job id on the same row, and the lock is needed for version numbers anyway.
+  2. Reject drafts with sanity issues. Not chosen: a 25x launch offer is rare but possible; rejecting it would lose a correct rule.
+- **Trade-off accepted:** the limits are judgement calls; changing them is a one-line change with a test.
+- **Revisit if:** a real card legitimately exceeds a limit often enough to make the item noise.
+- **Assumptions to confirm:** the limits (20x, 25%) are fine for Indian cards in 2026; Vinayak may know a card that goes beyond.
+
+### D32. Editing a draft reopens only the rules whose JSON changed
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 9
+- **Decision:** `PUT /admin/review/drafts/{id}/rules` re-runs the Task 8 checks on the edited rules (with the stored citations unless new ones are sent). Invalid rules return 400 and change nothing. Otherwise a rule key counts as changed when its JSON differs, or it was added or removed; a change to `reward_unit`, `currency` or `schema_version` changes every key. Changed keys get their `new_rule` item reopened (or created); open check items are rebuilt; a check item already decided on an unchanged key is not raised again. Decided items are never deleted, because review events point at them. The event stores the rules before and after.
+- **Why:** a reviewer fixing one cap should not have to approve twenty rules again, but must re-approve anything they changed.
+- **Alternatives considered:**
+  1. Reopen every item after any edit. Not chosen: makes small fixes expensive, so reviewers would avoid fixing.
+  2. Create a new draft version per edit. Not chosen: versions would pile up for typo fixes; the event log already keeps every before and after.
+- **Trade-off accepted:** an edit to one rule that changes how another behaves (for example renaming a cap an accelerator links to) reopens both only because both JSON objects change; a purely semantic dependency would not reopen.
+- **Revisit if:** reviewers miss an effect across rules.
+- **Assumptions to confirm:** none.
+
+### D33. Golden examples are validated against the engine's own types when saved
+
+- **Area:** backend
+- **Decided by:** Claude (for review), Task 9
+- **Decision:** A golden example's purchase is checked when it is saved: category and channel must be engine enum values (case-insensitive), amount above 0, a date, and a non-blank `source_note`. Names are unique per card (409). `created_by` defaults to `admin` until F3 brings real accounts. The stored JSON is read back into the engine's `Purchase` and `PeriodState` at publish time.
+- **Why:** a typo in a category would otherwise only show up at publish as a confusing failure.
+- **Alternatives considered:**
+  1. Store free JSON and validate at publish. Not chosen: errors would surface far from where they were made.
+  2. Tie golden examples to a rule set version. Not chosen: an example describes the card's terms, which survive a new extraction; keeping them per card lets each new version be tested against the same cases.
+- **Trade-off accepted:** when the bank changes its terms, old examples fail and must be updated, which is the point.
+- **Revisit if:** never likely.
+- **Assumptions to confirm:** none.
+
+### D34. Publish: decided items, 3 golden examples, engine check, newer versions only
+
+- **Area:** backend, database
+- **Decided by:** Claude (for review), Task 10
+- **Decision:** `POST /admin/review/drafts/{id}/publish` refuses (409) when any item is open (listing the ids), when the card has fewer than 3 golden examples, or when a newer version is already published. It runs every golden example through `RewardsEngine.evaluate` and returns 422 with each failure's expected value, actual value and the engine's explanation steps. When all pass, one transaction supersedes the published version and publishes this one; the partial unique index (`rule_set_one_published`) turns a race between two publishes into a clean 409 for the loser. `GET /api/v1/cards/{slug}/rules` (open) returns the published rules with each found quote and its document URL.
+- **Why:** the engine computes every number users see, so the reviewed rules are tested by the engine itself, not by reading them.
+- **Alternatives considered:**
+  1. Lock the card row so publishes queue up. Not chosen: the second would silently supersede the first; with the index the reviewer sees the conflict and reloads.
+  2. Allow republishing an older version as a rollback. Not chosen for now: a rollback is better done as a new draft copied from the old version, so the history stays linear.
+- **Trade-off accepted:** a card needs three hand-worked examples before its first publish, which takes the reviewer a few minutes per card.
+- **Revisit if:** three examples prove too few to catch wrong rules (then require one per accelerator and cap).
+- **Assumptions to confirm:** 3 is the minimum Vinayak wants (plan value).
+
+### D35. The admin calls core-api only from the server, behind Basic auth in `proxy.ts`
+
+- **Area:** frontend, security
+- **Decided by:** Claude (for review), Task 11
+- **Decision:** pages are server components that call core-api with `ADMIN_API_TOKEN` (`src/lib/core.ts`, marked `server-only`); every change goes through a server action in `src/app/admin/actions.ts`. `/admin` is protected with HTTP Basic auth (`ADMIN_UI_USER` / `ADMIN_UI_PASSWORD`, constant-time compare) in `src/proxy.ts`, which is Next 16's new name for middleware. The reviewer name sent to core-api is `ADMIN_UI_USER`.
+- **Why:** the admin token can publish rules users see; it must never reach a browser bundle. Basic auth is enough for one admin until F3 brings accounts.
+- **Alternatives considered:**
+  1. Call core-api from the browser with CORS and the token in a cookie. Not chosen: the token would be in the browser, and core-api would need CORS for admin routes.
+  2. Build sign-in now. Not chosen: accounts are F3; building them twice wastes a week.
+- **Trade-off accepted:** Basic auth has no log-out and no per-person names beyond the one user.
+- **Revisit if:** a second reviewer joins, or in F3 when accounts land (then replace Basic auth).
+- **Assumptions to confirm:** none.
+
+### D36. Dynamic admin data sits in `<Suspense>` with `connection()`
+
+- **Area:** frontend
+- **Decided by:** Claude (for review), Task 11
+- **Decision:** the scaffold turns on Next 16's `cacheComponents`. Each admin page renders its frame statically and puts the data part in `<Suspense>` with `await connection()`, so the queue is always read fresh and the header shows at once. Requests to core-api use `cache: "no-store"`.
+- **Why:** review state changes with every click; a cached queue would show decided items as open.
+- **Alternatives considered:**
+  1. Turn `cacheComponents` off. Not chosen: the public pages in later features benefit from it, and one rendering model is simpler.
+  2. Cache with tags and revalidate after each action. Not chosen: more moving parts for an admin used by one person.
+- **Trade-off accepted:** every admin view hits core-api; at one reviewer that is nothing.
+- **Revisit if:** never likely for the admin.
+- **Assumptions to confirm:** none.
+
+### D37. The draft screen pairs each rule with its highlighted quote; Publish waits for every check
+
+- **Area:** frontend
+- **Decided by:** Claude (for review), Task 11
+- **Decision:** the draft screen lists rules as ledger rows in plain words (`describeRules`, which shows the extracted values without any arithmetic). Picking a rule shows its quotes, its open checks with Approve and Reject, and highlights the quote in the document text on the right using the stored character offsets (rendered as text nodes, never HTML). A quote that was not found is shown in the caution colour with the words "Quote not found in the document". Publish is disabled while any check is open; a 422 shows each failing golden example with expected and actual units and the engine's explanation. A JSON tab lets the reviewer fix a value with a required note.
+- **Why:** the reviewer's job is to compare a rule with the bank's own sentence; putting both side by side, with the exact sentence marked, makes that a glance instead of a search.
+- **Alternatives considered:**
+  1. A form per rule type instead of raw JSON. Not chosen: the generic schema has many shapes; a form per block is a lot of UI for an admin, and server-side validation already catches mistakes.
+  2. Show the document as the original HTML or PDF. Not chosen: the offsets are into the normalised text, and rendering bank HTML in our admin would also render its scripts and styles.
+- **Trade-off accepted:** the document view is plain text with Markdown marks (`##`, table pipes), which is less pretty than the bank page.
+- **Revisit if:** reviewers find the plain text hard to read on long PDFs.
+- **Assumptions to confirm:** none.
+
+### D38. Browser smoke test against a small mocked core-api
+
+- **Area:** frontend, testing
+- **Decided by:** Claude (for review), Task 11
+- **Decision:** `e2e/mock-core.mjs` is a 150-line Node server that serves the Demo Bank Gold fixtures (the same files the core-api tests use) on the admin endpoints. Playwright starts it and `next start`, then checks: Basic auth is required, the queue shows the open count, clicking a rule highlights its quote, a missing quote is called out, and Publish stays disabled until every check is decided and then shows golden failures. The same mock feeds `e2e/screenshots.mjs`. CI gets a `web` job: lint, type check, unit tests, build, smoke test. Vitest is limited to `src/**/*.test.ts` (C6).
+- **Why:** it tests the screens in a real browser in seconds, with no database, Redis or token.
+- **Alternatives considered:**
+  1. Run the full stack (core-api, Postgres, Redis) in CI for the browser test. Not chosen: slow and brittle for a UI check; core-api's own tests already cover its behaviour.
+  2. Mock `fetch` inside Next with MSW. Not chosen: server components run in Node with Next's patched fetch; a real HTTP server tests the true request path, including the token header.
+- **Trade-off accepted:** the mock can drift from core-api's responses; the types in `src/lib/types.ts` are the contract both follow.
+- **Revisit if:** the mock and core-api drift (then generate types from an OpenAPI spec).
+- **Assumptions to confirm:** none.
+
+### D39. The eval pairs rules by content, not by rule key
+
+- **Area:** AI, evals
+- **Decided by:** Claude (for review), Task 12
+- **Decision:** `app/evals/scoring.py` flattens each rule into leaf fields (`caps.limit = 2500`) and, within each block, pairs expected and extracted rules greedily by the number of equal fields. Field precision and recall count equal fields in paired rules. Accelerators' `cap` links are renamed through the cap pairing first. Numbers compare by value, lists of scalars ignore order, strings ignore case and spacing, and free-text `reason` is not scored. The quote match uses core-api's QuoteMatcher rule.
+- **Why:** rule keys are names the model makes up (`dining-10x` or `dining-accelerator`); matching by key would score a perfect extraction as wrong.
+- **Alternatives considered:**
+  1. Match by rule key (the plan's wording). Not chosen: it measures naming, not reading.
+  2. Ask a model to judge the extraction. Not chosen: it costs money on every run, and the fields are exact values that code can compare.
+- **Trade-off accepted:** two rules of the same block that share most fields could be paired the wrong way round; with real cards that is rare and only lowers the score.
+- **Revisit if:** results look wrong on cards with many similar accelerators.
+- **Assumptions to confirm:** none.
+
+### D40. The paid eval runs on the laptop; CI checks the committed result
+
+- **Area:** AI, evals, infra
+- **Decided by:** Claude (for review), Task 12. Changes how D12 runs.
+- **Decision:** `run_extraction.py` calls Claude only with `--spend`, only with core-api reachable, and refuses to start if the all-time `extract` spend plus the whole run's worst case would pass `LLM_EXTRACT_BUDGET_USD`; every call is logged as `extract`. Its result file is committed under `evals/extraction/results/`. The GitHub workflow runs on the same paths D12 named but never calls the model: it fails when the current model and prompt version have no committed result, or when F1 fell more than 2 points.
+- **Why:** the $5 limit is all time and lives in core-api's ledger. A CI runner has no access to that ledger, so a CI run could spend past the limit without knowing; Vinayak set the limit "at any cost".
+- **Alternatives considered:**
+  1. Run the eval in CI with the API key secret, as D12 planned. Not chosen: CI cannot see the ledger, so the hard limit would not hold.
+  2. Run it in CI with a separate per-run cap. Not chosen: many small capped runs still add up past $5 with nothing counting them.
+- **Trade-off accepted:** someone has to run the eval by hand and commit the result before a prompt change can merge.
+- **Revisit if:** the project gets a hosted core-api the CI runner can reach (then CI can log to the same ledger).
+- **Assumptions to confirm:** Vinayak is fine with running the eval himself (about $0.15 a card) instead of CI running it.

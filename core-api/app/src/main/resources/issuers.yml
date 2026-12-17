@@ -1,0 +1,9 @@
+# Official issuer domains that card source URLs may point to (F2-S1, Task 2).
+# A URL is allowed when it is https on port 443 and its host is one of these domains or a subdomain of one.
+# Start: the issuers of Vinayak's own cards. Add a bank's domain when its first card is registered.
+pointproof:
+  issuer-domains:
+    - americanexpress.com
+    - icicibank.com
+    - hsbc.co.in
+    - hdfcbank.com

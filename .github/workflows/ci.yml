@@ -58,5 +58,46 @@ jobs:
       - name: Format check
         run: uv run ruff format --check .
 
+      - name: Rule model matches the schema
+        run: ./scripts/generate_rule_model.sh && git diff --exit-code -- app/extraction/rule_set_model.py
+
       - name: Test
         run: uv run pytest -q
+
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # The admin smoke test runs against e2e/mock-core.mjs, so it needs no database or token.
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser smoke test
+        run: npm run e2e

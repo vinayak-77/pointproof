@@ -1,0 +1,10 @@
+# Test profile: fixed tokens and the fictional Demo Bank domain on the allow-list.
+pointproof:
+  security:
+    admin-token: test-admin-token
+    service-token: test-service-token
+  issuer-domains:
+    - demo-bank.example
+    - hdfcbank.com
+  jobs:
+    scheduling-enabled: false

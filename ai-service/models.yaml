@@ -1,0 +1,9 @@
+# One place for model choices and prices (F2 D11). Prices in US dollars per million tokens.
+extract:
+  model: claude-sonnet-5-5
+  effort: high
+  max_tokens: 32000
+prices_usd_per_million: # checked 2026-12-13
+  claude-opus-5-5: { input: 4.00, output: 20.00, cache_read: 0.20 }
+  claude-sonnet-5-5: { input: 2.00, output: 10.00, cache_read: 0.10 }
+  claude-haiku-5-5: { input: 0.10, output: 0.50 }

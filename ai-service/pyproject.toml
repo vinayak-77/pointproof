@@ -5,13 +5,25 @@ description = "PointProof AI service: chat agent, terms extraction, statement pa
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.21.0",
+    "boto3>=1.45.0",
     "fastapi>=0.167.0",
+    "httpx2>=2.18.1",
+    "jsonschema>=4.26.0",
+    "pdfplumber>=0.11.11",
     "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
+    "redis>=8.2.1",
+    "trafilatura>=2.4.0",
     "uvicorn[standard]>=0.56.0",
 ]
 
 [dependency-groups]
 dev = [
+    "datamodel-code-generator>=0.112.0",
+    "fakeredis>=2.41.0",
+    "fpdf2>=2.9.0",
     "httpx2>=2.18.1",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
@@ -23,9 +35,14 @@ package = false
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+filterwarnings = ["ignore::urllib3.exceptions.DependencyWarning"]
 
 [tool.ruff]
 line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Generated from the JSON Schema: descriptions are copied as they are.
+"app/extraction/rule_set_model.py" = ["E501"]

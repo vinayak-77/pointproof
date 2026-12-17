@@ -1,0 +1,28 @@
+"""Settings for the AI service, read from the environment or the repo's .env file."""
+
+from decimal import Decimal
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
+
+    core_api_url: str = "http://localhost:8080"
+    service_token: str = ""
+    redis_url: str = "redis://localhost:6379"
+    object_store_url: str = "http://localhost:9000"
+    rustfs_access_key: str = ""
+    rustfs_secret_key: str = ""
+    bucket: str = "pointproof"
+    # Hard stop for extraction spend, all time (F2 D11).
+    # Prepaid credit with auto-reload off is the second stop.
+    llm_extract_budget_usd: Decimal = Decimal("5")
+    anthropic_api_key: str = ""
+    worker_name: str = "worker-1"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

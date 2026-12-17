@@ -19,7 +19,7 @@ Week 1 starts Monday 14 December 2026. Estimates assume about 15 hours a week.
 | Week | Dates | Feature | Status |
 | --- | --- | --- | --- |
 | 1 | 14 to 20 Dec | F0 Foundations, F1 Rewards engine | **Done** |
-| 2 | 21 to 27 Dec | F1 Rewards engine (finish), F2 Card knowledge pipeline (start) | **Next** (F2; F1 finished in week 1) |
+| 2 | 21 to 27 Dec | F1 Rewards engine (finish), F2 Card knowledge pipeline (start) | F2 code built 15 Dec (draft PR); waits on real cards, the first paid smoke test and eval |
 | 3 to 4 | 28 Dec to 10 Jan | F2 Card knowledge pipeline; 5 cards published by end of week 3 | |
 | 4 | 4 to 10 Jan | F3 Accounts, web app and wallet | |
 | 5 | 11 to 17 Jan | F4 Card pages with citations, F5 Best card for a purchase | |
@@ -190,8 +190,8 @@ flowchart LR
 
 **F2-S7 Extraction eval.** As the developer I want extraction quality measured so that model and prompt changes are decided on evidence.
 - `evals/extraction/` holds hand-checked rule sets for the first 5 cards and a runner that reports field-level precision, recall and quote match rate.
-- The runner writes results per run to `evals/results/`. It runs in CI on pull requests that change prompts, the schema or model config, and nightly on main.
-- The first measured scores are recorded in the PR. The gate is "no drop against main".
+- The runner writes results per run to `evals/extraction/results/`. It runs on the laptop, where the spend ledger is, and counts against the $5 extraction limit (F2 D40). No nightly run (D12).
+- CI checks, on pull requests that change prompts, the schema or model config, that a result is committed for the current prompt and model and that field F1 did not drop more than 2 points.
 
 **C-track milestone for F2:** 5 cards published by the end of week 3, starting with Vinayak's own cards.
 
