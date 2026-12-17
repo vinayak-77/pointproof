@@ -3,6 +3,7 @@
 //   node e2e/screenshots.mjs ../docs/screenshots/f2 f2
 //   node e2e/screenshots.mjs ../docs/screenshots/f4 f4
 //   node e2e/screenshots.mjs ../docs/screenshots/f5 f5
+//   node e2e/screenshots.mjs ../docs/screenshots/f8 f8
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
@@ -38,7 +39,7 @@ const f3 = [
   { name: "account", path: "/account" },
   { name: "ask", path: "/ask" },
 ];
-const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" ? [] : f2;
+const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" ? [] : f2;
 const MOCK = process.env.MOCK_URL ?? "http://localhost:4010";
 
 async function signIn(page, email) {
@@ -87,6 +88,24 @@ async function f5Screens(page, suffix) {
   await shot("ask-unknown-shop");
 }
 
+// F8: the inbox empty, with unread items, one opened, and all read.
+async function f8Screens(page, suffix, email) {
+  const shot = (name) => page.screenshot({ path: `${out}/${name}-${suffix}.png`, fullPage: true });
+  await page.goto(base + "/notifications", { waitUntil: "networkidle" });
+  await shot("inbox-empty");
+  await page.request.get(`${MOCK}/__notify?email=${encodeURIComponent(email)}`);
+  await page.goto(base + "/notifications", { waitUntil: "networkidle" });
+  await shot("inbox");
+  await page.getByRole("main").getByRole("listitem").first().getByRole("link").click();
+  await page.getByRole("link", { name: "Open" }).waitFor();
+  await page.waitForLoadState("networkidle");
+  await shot("notification");
+  await page.goto(base + "/notifications", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Mark all as read" }).click();
+  await page.getByText("All read").waitFor();
+  await shot("inbox-read");
+}
+
 const browser = await chromium.launch();
 for (const scheme of ["light", "dark"]) {
   for (const width of [360, 1280]) {
@@ -101,6 +120,12 @@ for (const scheme of ["light", "dark"]) {
       await page.request.get(`${MOCK}/__reset`);
       await signIn(page, `screens-${scheme}-${width}@example.com`);
       await f5Screens(page, `${width}-${scheme}`);
+    }
+    if (set === "f8") {
+      const email = `screens-${scheme}-${width}@example.com`;
+      await page.request.get(`${MOCK}/__reset`);
+      await signIn(page, email);
+      await f8Screens(page, `${width}-${scheme}`, email);
     }
     if (set === "f3") {
       await page.request.get(`${MOCK}/__reset`);

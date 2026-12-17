@@ -111,9 +111,11 @@ let accessTtl = 900;
 let refreshCount = 0;
 let nextId = 1;
 let spends = []; // {id, userId, wallet_card_id, ...}
+let inbox = []; // {id, userId, type, title, body, link, created_at, read_at}
 
 function resetAccounts() {
   spends = [];
+  inbox = [];
   users = new Map(); codes = new Map(); refreshTokens = new Map(); wallets = new Map();
   accessTtl = 900; refreshCount = 0; nextId = 1;
 }
@@ -204,6 +206,28 @@ async function meApi(req, res, path) {
     };
     wallet.push(item);
     return send(res, 201, item);
+  }
+  const mine = inbox.filter((n) => n.userId === user.id);
+  const view = (n) => Object.fromEntries(Object.entries(n).filter(([k]) => k !== "userId"));
+  const unread = () => mine.filter((n) => !n.read_at).length;
+  if (path === "/api/v1/me/notifications" && req.method === "GET") {
+    const page = Number(new URL(req.url, "http://x").searchParams.get("page") ?? 0);
+    const sorted = [...mine].sort((a, b) => b.id - a.id);
+    const items = sorted.slice(page * 20, page * 20 + 20).map(view);
+    return send(res, 200, { items, page, has_more: sorted.length > page * 20 + 20, unread: unread() });
+  }
+  if (path === "/api/v1/me/notifications/unread-count") return send(res, 200, { unread: unread() });
+  if (path === "/api/v1/me/notifications/read-all" && req.method === "POST") {
+    const marked = unread();
+    mine.forEach((n) => (n.read_at ??= now));
+    return send(res, 200, { marked });
+  }
+  let nm = path.match(/^\/api\/v1\/me\/notifications\/(\d+)(\/read)?$/);
+  if (nm) {
+    const n = mine.find((x) => x.id === Number(nm[1]));
+    if (!n) return send(res, 404, { error: "notification not found", details: [] });
+    if (nm[2] && req.method === "POST") n.read_at ??= now;
+    return send(res, 200, view(n));
   }
   if (path === "/api/v1/me/recommend" && req.method === "POST") return send(res, 200, recommend(await readBody(req), wallet, user));
   if (path === "/api/v1/me/spends" && req.method === "GET") return send(res, 200, spends.filter((x) => x.userId === user.id));
@@ -334,6 +358,22 @@ createServer(async (req, res) => {
   if (path === "/__code") return send(res, 200, { code: codes.get(url.searchParams.get("email")) ?? null });
   if (path === "/__short-access") {
     accessTtl = 30;
+    return send(res, 204);
+  }
+  if (path === "/__notify") {
+    // Seeds an inbox for a signed-in test user: one milestone, one rule change, one expiry (newest last).
+    const user = users.get(url.searchParams.get("email"));
+    if (!user) return send(res, 404, {});
+    const count = Number(url.searchParams.get("count") ?? 3);
+    const samples = [
+      { type: "EXPIRY", title: "1,200 points expire on 31 Jan", body: "Demo Bank Gold: 1,200 points earned in January 2025 expire on 31 Jan 2027. Redeem them as statement credit before then.", link: "/wallet" },
+      { type: "DEVALUATION", title: "Demo Bank Gold: dining rate changes on 1 Feb", body: "Dining drops from 10x to 5x from 1 Feb 2027. On your recorded spends this costs you about \u20b9480 a year.", link: "/cards/demo-bank-gold" },
+      { type: "MILESTONE", title: "Demo Bank Gold: milestone reached", body: "Your recorded spends on Demo Bank Gold reached \u20b91,50,000 this quarter. The card's terms give Demo Travel voucher worth \u20b91,500.", link: "/cards/demo-bank-gold" },
+    ];
+    for (let i = 0; i < count; i++) {
+      const s = samples[i % samples.length];
+      inbox.push({ id: nextId++, userId: user.id, ...s, created_at: new Date(Date.parse(now) + i * 60000).toISOString(), read_at: null });
+    }
     return send(res, 204);
   }
   if (path === "/__spends") return send(res, 200, spends);

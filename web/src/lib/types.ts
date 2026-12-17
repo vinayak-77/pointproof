@@ -214,3 +214,16 @@ export type Recommendation = {
   cards: CardOption[];
   unverified: { wallet_card_id: number; card: { slug: string; name: string; issuer: string }; nickname: string | null; why: string }[];
 };
+
+// F8: the notification inbox.
+export type NotificationItem = {
+  id: number;
+  type: "DEVALUATION" | "EXPIRY" | "MILESTONE" | "RENEWAL_VERDICT" | "STATEMENT_READY";
+  title: string;
+  body: string;
+  link: string | null;
+  created_at: string;
+  read_at: string | null;
+};
+
+export type NotificationPage = { items: NotificationItem[]; page: number; has_more: boolean; unread: number };

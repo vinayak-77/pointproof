@@ -360,6 +360,7 @@ flowchart LR
 ## F8 Notifications tab
 
 **Why:** the single alert channel at launch for F9 to F12.
+**Status:** Built 2026-12-17, in review. Decisions: [`docs/decisions/F8-notifications.md`](../decisions/F8-notifications.md). Explainer: [`docs/explainers/F8-notifications.md`](../explainers/F8-notifications.md). F7 is not built, so `STATEMENT_READY` is not sent yet; milestone alerts come from recorded spends.
 **Depends on:** F3. **Estimate:** 0.5 week.
 
 **Flow (user):** a bell shows the unread count → open Notifications → newest first → tap one to open its detail page → it is marked read.
