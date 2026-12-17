@@ -40,3 +40,14 @@ export async function saveSettings(id: number, settings: Settings): Promise<Wall
 export async function removeCard(id: number): Promise<WalletResult> {
   return run(() => userCore(`/api/v1/me/wallet/${id}`, { method: "DELETE" }));
 }
+
+// F10: points a user holds and when they expire.
+export async function addPoints(walletCardId: number, points: number, expiresOn: string): Promise<WalletResult> {
+  return run(() =>
+    userCore("/api/v1/me/points", { method: "POST", body: { wallet_card_id: walletCardId, points, expires_on: expiresOn } }),
+  );
+}
+
+export async function removePoints(id: number): Promise<WalletResult> {
+  return run(() => userCore(`/api/v1/me/points/${id}`, { method: "DELETE" }));
+}

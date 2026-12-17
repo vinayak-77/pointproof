@@ -227,3 +227,24 @@ export type NotificationItem = {
 };
 
 export type NotificationPage = { items: NotificationItem[]; page: number; has_more: boolean; unread: number };
+
+// F10: points a user holds and when they expire. `rupees` comes from core's engine; the browser only prints it.
+export type PointsValue = {
+  redemption_key: string;
+  type: string;
+  rupees: number;
+  max_points_per_month: number | null;
+  preferred: boolean;
+};
+
+export type PointsLot = {
+  id: number;
+  wallet_card_id: number;
+  card: { slug: string; name: string };
+  points: number;
+  expires_on: string;
+  days_left: number;
+  expired: boolean;
+  values: PointsValue[];
+  unvalued: string | null;
+};

@@ -409,6 +409,7 @@ flowchart LR
 ## F10 Points expiry reminders
 
 **Why:** expiring points are money lost for nothing.
+**Status:** Built 2026-12-17, in review. Decisions: [`docs/decisions/F10-expiry-reminders.md`](../decisions/F10-expiry-reminders.md). Explainer: [`docs/explainers/F10-expiry-reminders.md`](../explainers/F10-expiry-reminders.md). A plain daily job with the notification dedupe key instead of ShedLock (D4).
 **Depends on:** F8. **Estimate:** 0.5 week.
 
 **Flow (user):** on a wallet card, enter the points balance and expiry date (one or more lots) → reminders appear in Notifications at 60, 30 and 7 days, each with the best redemption value.

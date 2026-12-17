@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -285,6 +286,30 @@ public final class RewardsEngine {
             case FLOOR_ON_CYCLE_TOTAL -> "floored on the statement cycle total";
         };
         return "Base rate " + rate + " on " + rupees(amount) + ", " + rounding + ": " + units(rules.rewardUnit(), base);
+    }
+
+    /**
+     * What {@code points} are worth through each of the card's redemptions, best value first (ties by the order the
+     * card lists them). Used for points already held, such as a lot about to expire (F10). Same rounding as
+     * {@link RewardResult#valueByRedemption()}.
+     *
+     * @throws IllegalArgumentException for a cashback card, which holds no points, or a negative balance
+     */
+    public List<PointsValue> valuePoints(RuleSet rules, long points) {
+        Objects.requireNonNull(rules, "rules");
+        if (rules.rewardUnit() != RewardUnit.POINTS) {
+            throw new IllegalArgumentException("a cashback card holds no points");
+        }
+        if (points < 0) {
+            throw new IllegalArgumentException("points must not be negative");
+        }
+        Map<String, BigDecimal> value = value(rules, points);
+        List<PointsValue> out = new ArrayList<>();
+        for (Redemption r : rules.redemption()) {
+            out.add(new PointsValue(r.key(), r.type(), value.get(r.key()), r.maxPointsPerMonth()));
+        }
+        out.sort(Comparator.comparing(PointsValue::rupees).reversed());
+        return List.copyOf(out);
     }
 
     private static Map<String, BigDecimal> value(RuleSet rules, long earned) {
