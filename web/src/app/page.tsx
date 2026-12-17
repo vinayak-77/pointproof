@@ -1,17 +1,22 @@
 import Link from "next/link";
 
+import { SiteFrame } from "@/components/site";
+
 export default function Home() {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-16 sm:px-8">
-      <h1 className="font-serif text-xl">PointProof</h1>
-      <p className="mt-2 text-base text-ink-2">
-        Credit card rewards for India, with the bank&rsquo;s own words behind every number.
-      </p>
-      <p className="mt-8 text-sm">
-        <Link href="/admin" className="text-accent underline underline-offset-4">
-          Card knowledge admin
-        </Link>
-      </p>
-    </main>
+    <SiteFrame>
+      <section className="py-16">
+        <h1 className="font-serif text-xl text-ink sm:text-2xl">Credit card rewards, with the bank&rsquo;s own words behind every number.</h1>
+        <p className="mt-4 max-w-prose text-base text-ink-2">
+          PointProof reads each card&rsquo;s published terms, has a person check every rule against the bank&rsquo;s
+          sentence, and shows you that sentence next to the rule.
+        </p>
+        <p className="mt-8">
+          <Link href="/cards" className="inline-flex min-h-11 items-center rounded-control bg-accent px-4 text-sm font-medium text-on-accent hover:opacity-90">
+            Browse cards
+          </Link>
+        </p>
+      </section>
+    </SiteFrame>
   );
 }

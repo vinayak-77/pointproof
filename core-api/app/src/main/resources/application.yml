@@ -29,3 +29,4 @@ pointproof:
     # Bearer tokens (F2 D5). No defaults: set them in .env. Blank tokens reject every request.
     admin-token: ${ADMIN_API_TOKEN:}
     service-token: ${SERVICE_TOKEN:}
+    web-token: ${WEB_API_TOKEN:}

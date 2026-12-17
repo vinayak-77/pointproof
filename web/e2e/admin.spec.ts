@@ -53,3 +53,13 @@ test("publish stays disabled until every check is decided", async ({ page }) => 
   await expect(page.getByText("golden examples failed")).toBeVisible();
   await expect(page.getByText(/expected\s*200, engine gave\s*20/)).toBeVisible();
 });
+
+test("an admin accepts a reader's report", async ({ page }) => {
+  await page.goto("/admin/reports");
+  await expect(page.getByText("Problems reported by readers")).toBeVisible();
+  await expect(page.getByText("The cap looks like 2,000 points")).toBeVisible();
+  await page.getByRole("button", { name: "Accept" }).click();
+  await expect(page.getByRole("status")).toHaveText("Report accepted.");
+  await page.reload();
+  await expect(page.getByText("No open reports.")).toBeVisible();
+});

@@ -19,7 +19,7 @@ export const input =
 
 export const label = "block text-sm text-ink-2";
 
-export function AdminFrame({ children, current }: { children: ReactNode; current?: "cards" | "jobs" }) {
+export function AdminFrame({ children, current }: { children: ReactNode; current?: "cards" | "jobs" | "reports" }) {
   const nav = (href: string, text: string, active: boolean) => (
     <Link
       href={href}
@@ -37,6 +37,7 @@ export function AdminFrame({ children, current }: { children: ReactNode; current
         </Link>
         <nav className="flex gap-6" aria-label="Admin">
           {nav("/admin", "Review", current === "cards")}
+          {nav("/admin/reports", "Reports", current === "reports")}
           {nav("/admin/jobs", "Failed jobs", current === "jobs")}
           {nav("/admin/cards/new", "Add a card", false)}
         </nav>

@@ -72,3 +72,12 @@ export async function deleteGoldenExample(id: number) {
 export async function retryJob(jobId: number) {
   return attempt(() => core(`/admin/jobs/${jobId}/retry`, { method: "POST" }));
 }
+
+export async function resolveReport(reportId: number, accepted: boolean, note: string) {
+  return attempt(() =>
+    core(`/admin/reports/${reportId}/resolve`, {
+      method: "POST",
+      body: { reviewer: reviewer(), outcome: accepted ? "accepted" : "dismissed", note: note || null },
+    }),
+  );
+}

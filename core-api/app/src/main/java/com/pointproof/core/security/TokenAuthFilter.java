@@ -14,17 +14,20 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Turns a bearer token into a role: the admin token gives ROLE_ADMIN, the service token ROLE_SERVICE.
+ * Turns a bearer token into a role: the admin token gives ROLE_ADMIN, the service token ROLE_SERVICE, the web
+ * app's server token ROLE_WEB (F4).
  * Tokens are compared in constant time, and a blank configured token never matches.
  */
 public class TokenAuthFilter extends OncePerRequestFilter {
 
     private final byte[] adminToken;
     private final byte[] serviceToken;
+    private final byte[] webToken;
 
     public TokenAuthFilter(SecurityProperties properties) {
         this.adminToken = bytes(properties.adminToken());
         this.serviceToken = bytes(properties.serviceToken());
+        this.webToken = bytes(properties.webToken());
     }
 
     @Override
@@ -38,6 +41,8 @@ public class TokenAuthFilter extends OncePerRequestFilter {
                 role = "ROLE_ADMIN";
             } else if (matches(presented, serviceToken)) {
                 role = "ROLE_SERVICE";
+            } else if (matches(presented, webToken)) {
+                role = "ROLE_WEB";
             }
             if (role != null) {
                 var auth = UsernamePasswordAuthenticationToken.authenticated(

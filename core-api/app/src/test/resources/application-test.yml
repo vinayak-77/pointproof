@@ -3,6 +3,7 @@ pointproof:
   security:
     admin-token: test-admin-token
     service-token: test-service-token
+    web-token: test-web-token
   issuer-domains:
     - demo-bank.example
     - hdfcbank.com

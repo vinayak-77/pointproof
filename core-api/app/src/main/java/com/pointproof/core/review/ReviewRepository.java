@@ -1,5 +1,6 @@
 package com.pointproof.core.review;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -89,13 +90,13 @@ public class ReviewRepository {
                 WHERE rule_set_id = :set ORDER BY id""").param("set", ruleSetId).query(EventRow.class).list();
     }
 
-    public record PublicSource(String ruleKey, String quote, String url) {
+    public record PublicSource(String ruleKey, String quote, String url, OffsetDateTime fetchedAt) {
     }
 
     /** Sources found in a document, with the document URL (quotes that were never found are left out). */
     public List<PublicSource> publicSources(long ruleSetId) {
         return jdbc.sql("""
-                SELECT s.rule_key, s.quote, d.url FROM rule_source s
+                SELECT s.rule_key, s.quote, d.url, d.fetched_at FROM rule_source s
                 JOIN source_document d ON d.id = s.source_document_id
                 WHERE s.rule_set_id = :set ORDER BY s.id""").param("set", ruleSetId).query(PublicSource.class).list();
     }

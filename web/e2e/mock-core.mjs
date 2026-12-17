@@ -7,6 +7,7 @@ const here = new URL("../../core-api/app/src/test/resources/demo-bank/", import.
 const text = readFileSync(new URL("gold-features.txt", here), "utf8");
 const extraction = JSON.parse(readFileSync(new URL("extraction-gold.json", here), "utf8"));
 const TOKEN = process.env.ADMIN_API_TOKEN ?? "test-admin-token";
+const WEB_TOKEN = process.env.WEB_API_TOKEN ?? "test-web-token";
 const PORT = Number(process.env.MOCK_CORE_PORT ?? 4010);
 const now = "2026-12-15T09:30:00Z";
 
@@ -37,6 +38,27 @@ function freshItems() {
 }
 
 let items = freshItems();
+
+// Public card pages (F4): Gold is published as version 1 with the fixture's own quotes; Classic is not verified.
+const classic = { slug: "demo-bank-classic", name: "Demo Bank Classic", issuer: "Demo Bank", network: "rupay", variant: null };
+const catalogue = [
+  { slug: card.slug, name: card.name, issuer: card.issuer, network: card.network, variant: null,
+    published_version: 1, published_at: "2026-12-15T10:00:00Z", last_checked_at: "2026-12-16T04:00:00Z" },
+  { ...classic, published_version: null, published_at: null, last_checked_at: null },
+];
+const publicRules = {
+  version: 1,
+  published_at: "2026-12-15T10:00:00Z",
+  rules: extraction.rule_set,
+  sources: extraction.citations.map((c) => ({ rule_key: c.rule_key, quote: c.quote, url: doc.url, fetched_at: now })),
+};
+let reports = [];
+const freshReport = () => ({
+  id: 501, card_slug: card.slug, card_name: card.name, version: 1, rule_set_status: "published", rule_key: "dining-cap",
+  note: "The cap looks like 2,000 points on the latest PDF, not 2,500.", status: "open", reviewer: null,
+  created_at: "2026-12-16T08:10:00Z", decided_at: null,
+});
+reports = [freshReport()];
 let status = "in_review";
 let published = null;
 const examples = [
@@ -75,6 +97,36 @@ const draft = () => ({
   documents: [doc],
 });
 
+const perClient = new Map();
+
+async function publicApi(req, res, path, url) {
+  if (path === "/api/v1/cards" && req.method === "GET") {
+    const words = (url.searchParams.get("q") ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+    return send(res, 200, catalogue.filter((c) => words.every((w) => `${c.issuer} ${c.name}`.toLowerCase().includes(w))));
+  }
+  let m = path.match(/^\/api\/v1\/cards\/([^/]+)$/);
+  if (m && req.method === "GET") {
+    const c = catalogue.find((x) => x.slug === m[1]);
+    if (!c) return send(res, 404, { error: "card not found", details: [] });
+    return send(res, 200, { card: c, published: c.published_version ? publicRules : null });
+  }
+  m = path.match(/^\/api\/v1\/cards\/([^/]+)\/reports$/);
+  if (m && req.method === "POST") {
+    const body = await readBody(req);
+    if (m[1] !== card.slug) return send(res, 404, { error: "card not found", details: [] });
+    if (!publicRules.sources.some((s) => s.rule_key === body?.rule_key)) return send(res, 400, { error: "unknown rule", details: [] });
+    const trusted = req.headers.authorization === `Bearer ${WEB_TOKEN}`;
+    const client = (trusted && req.headers["x-client-ip"]) || "web-server";
+    const n = (perClient.get(client) ?? 0) + 1;
+    perClient.set(client, n);
+    if (n > 5) return send(res, 429, { error: "too many reports, try again later", details: [] });
+    const id = 600 + reports.length;
+    reports.push({ ...freshReport(), id, rule_key: body.rule_key, note: body.note, created_at: now });
+    return send(res, 202, { report_id: id });
+  }
+  return send(res, 404, { error: "not found", details: [path] });
+}
+
 function send(res, code, body) {
   res.writeHead(code, { "Content-Type": "application/json" });
   res.end(body === undefined ? "" : JSON.stringify(body));
@@ -93,8 +145,11 @@ createServer(async (req, res) => {
     items = freshItems();
     status = "in_review";
     published = null;
+    reports = [freshReport()];
+    perClient.clear();
     return send(res, 204);
   }
+  if (path.startsWith("/api/v1/")) return publicApi(req, res, path, url);
   if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: "unauthorised", details: [] });
   const body = req.method === "GET" ? null : await readBody(req);
   const open = items.filter((i) => i.status === "open").length;
@@ -166,6 +221,16 @@ createServer(async (req, res) => {
       id: 12, type: "terms.fetch", status: "failed", card_id: 1, card_name: card.name,
       url: "https://demo-bank.example/cards/gold/mitc.pdf", attempts: 5, error: "HTTP 503 from demo-bank.example", updated_at: now,
     }]);
+  }
+  if (path === "/admin/reports" && req.method === "GET") return send(res, 200, reports.filter((r) => r.status === "open"));
+  m = path.match(/^\/admin\/reports\/(\d+)\/resolve$/);
+  if (m) {
+    const r = reports.find((x) => x.id === Number(m[1]));
+    if (!r) return send(res, 404, { error: "report not found", details: [] });
+    if (r.status !== "open") return send(res, 409, { error: "report is already resolved", details: [] });
+    r.status = body.outcome === "accepted" ? "approved" : "rejected";
+    r.reviewer = body.reviewer;
+    return send(res, 200, r);
   }
   if (path === "/admin/jobs/12/retry") return send(res, 200, { id: 12, status: "queued" });
   return send(res, 404, { error: "not found", details: [path] });

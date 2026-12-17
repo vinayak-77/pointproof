@@ -121,3 +121,41 @@ export type JobRow = {
 export type GoldenFailure = { name: string; expected: number; actual: number; explanation: string[] };
 
 export type ApiError = { error: string; details: string[]; data?: { [key: string]: Json } };
+
+// Public card pages (F4).
+
+export type CatalogCard = {
+  slug: string;
+  name: string;
+  issuer: string;
+  network: string;
+  variant: string | null;
+  published_version: number | null;
+  published_at: string | null;
+  last_checked_at: string | null;
+};
+
+export type PublicSource = { rule_key: string; quote: string; url: string; fetched_at: string };
+
+export type PublishedRules = {
+  version: number;
+  published_at: string;
+  rules: { [key: string]: Json };
+  sources: PublicSource[];
+};
+
+export type CardPage = { card: CatalogCard; published: PublishedRules | null };
+
+export type UserReport = {
+  id: number;
+  card_slug: string;
+  card_name: string;
+  version: number;
+  rule_set_status: string;
+  rule_key: string;
+  note: string;
+  status: "open" | "approved" | "rejected";
+  reviewer: string | null;
+  created_at: string;
+  decided_at: string | null;
+};

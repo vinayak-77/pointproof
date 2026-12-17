@@ -10,6 +10,7 @@ public final class TestHttp {
 
     public static final String ADMIN = "test-admin-token";
     public static final String SERVICE = "test-service-token";
+    public static final String WEB = "test-web-token";
 
     private final int port;
 
@@ -24,6 +25,16 @@ public final class TestHttp {
     public HttpResponse<String> post(String path, String token, String json) {
         return send(base(path, token).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json == null ? "" : json)).build());
+    }
+
+    /** POST with extra headers, given as name, value pairs. */
+    public HttpResponse<String> post(String path, String token, String json, String... headers) {
+        HttpRequest.Builder b = base(path, token).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json));
+        for (int i = 0; i + 1 < headers.length; i += 2) {
+            b.header(headers[i], headers[i + 1]);
+        }
+        return send(b.build());
     }
 
     public HttpResponse<String> put(String path, String token, String json) {
