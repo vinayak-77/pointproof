@@ -9,3 +9,6 @@ pointproof:
     - hdfcbank.com
   jobs:
     scheduling-enabled: false
+  auth:
+    jwt-secret: test-jwt-secret-that-is-at-least-32-bytes-long
+    google-client-id: test-google-client.apps.googleusercontent.com

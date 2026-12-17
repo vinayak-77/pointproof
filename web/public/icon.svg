@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0E5E4A"/>
+  <text x="256" y="330" text-anchor="middle" font-family="IBM Plex Serif, Georgia, serif" font-size="300" fill="#FFFFFF">P</text>
+  <line x1="150" y1="390" x2="362" y2="390" stroke="#FFFFFF" stroke-width="14" stroke-dasharray="4 18" stroke-linecap="round"/>
+</svg>

@@ -3,12 +3,14 @@ package com.pointproof.core.support;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /** Postgres and Redis containers shared by every Spring test context that imports this configuration. */
 @TestConfiguration(proxyBeanMethods = false)
+@Import(TestAuthConfig.class)
 public class TestContainersConfig {
 
     @Bean

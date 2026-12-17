@@ -159,3 +159,19 @@ export type UserReport = {
   created_at: string;
   decided_at: string | null;
 };
+
+// Signed-in app (F3).
+
+export type WalletCard = {
+  id: number;
+  card: { slug: string; name: string; issuer: string; network: string; published_version: number | null };
+  nickname: string | null;
+  statement_day: number | null;
+  anniversary_month: number | null;
+  anniversary_year: number | null;
+  preferred_redemption: string | null;
+  redemption_options: string[];
+  added_at: string;
+};
+
+export type Me = { id: number; email: string; created_at: string };

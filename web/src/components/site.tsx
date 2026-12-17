@@ -9,9 +9,12 @@ export function SiteFrame({ children }: { children: ReactNode }) {
         <Link href="/" className="inline-flex min-h-11 items-center font-serif text-lg text-ink">
           PointProof
         </Link>
-        <nav aria-label="Site">
+        <nav aria-label="Site" className="flex gap-5">
           <Link href="/cards" className="inline-flex min-h-11 items-center text-sm text-ink-2 hover:text-ink">
             Cards
+          </Link>
+          <Link href="/wallet" className="inline-flex min-h-11 items-center text-sm text-ink-2 hover:text-ink">
+            Your wallet
           </Link>
         </nav>
       </header>

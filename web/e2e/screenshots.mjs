@@ -27,7 +27,29 @@ const f4 = [
   { name: "card-unverified", path: "/cards/demo-bank-classic" },
   { name: "reports", path: "/admin/reports" },
 ];
-const pages = set === "f4" ? f4 : f2;
+const f3 = [
+  { name: "signin", path: "/signin", fresh: true },
+  { name: "signin-code", path: "/signin", fresh: true, codeStep: true },
+  { name: "wallet-empty", path: "/wallet" },
+  { name: "add-card", path: "/wallet/add", addGold: true },
+  { name: "wallet", path: "/wallet" },
+  { name: "wallet-edit", path: "/wallet", click: /^Edit details$/ },
+  { name: "account", path: "/account" },
+  { name: "ask", path: "/ask" },
+];
+const pages = set === "f4" ? f4 : set === "f3" ? f3 : f2;
+const MOCK = process.env.MOCK_URL ?? "http://localhost:4010";
+
+async function signIn(page, email) {
+  await page.goto(base + "/signin");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await page.getByText("We sent a code").waitFor();
+  const { code } = await (await page.request.get(`${MOCK}/__code?email=${encodeURIComponent(email)}`)).json();
+  await page.getByLabel("6-digit code").fill(code);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/wallet$/);
+}
 
 const browser = await chromium.launch();
 for (const scheme of ["light", "dark"]) {
@@ -39,10 +61,33 @@ for (const scheme of ["light", "dark"]) {
       httpCredentials: { username: "reviewer", password: "test-password" },
     });
     const page = await context.newPage();
+    if (set === "f3") {
+      await page.request.get(`${MOCK}/__reset`);
+      await signIn(page, `screens-${scheme}-${width}@example.com`);
+    }
     for (const p of pages) {
+      if (p.fresh) {
+        const fresh = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 2, colorScheme: scheme });
+        const fp = await fresh.newPage();
+        await fp.goto(base + p.path, { waitUntil: "networkidle" });
+        if (p.codeStep) {
+          await fp.getByLabel("Email").fill("asha@example.com");
+          await fp.getByRole("button", { name: "Email me a code" }).click();
+          await fp.getByText("We sent a code").waitFor();
+        }
+        await fp.screenshot({ path: `${out}/${p.name}-${width}-${scheme}.png`, fullPage: true });
+        await fresh.close();
+        continue;
+      }
       await page.goto(base + p.path, { waitUntil: "networkidle" });
       if (p.click) await page.getByRole("button", { name: p.click }).click();
       if (p.report) await page.getByRole("button", { name: "Report a problem" }).click();
+      if (p.addGold) {
+        await page.screenshot({ path: `${out}/${p.name}-${width}-${scheme}.png`, fullPage: true });
+        await page.getByRole("button", { name: "Add Demo Bank Gold" }).click();
+        await page.waitForURL(/\/wallet$/);
+        continue;
+      }
       await page.screenshot({ path: `${out}/${p.name}-${width}-${scheme}.png`, fullPage: !p.click });
     }
     await context.close();
