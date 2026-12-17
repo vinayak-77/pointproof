@@ -4,7 +4,6 @@ import com.pointproof.core.account.AccountService;
 import com.pointproof.core.support.ApiException;
 import com.pointproof.engine.Category;
 import com.pointproof.engine.Channel;
-import com.pointproof.engine.Purchase;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -33,12 +32,15 @@ public class SpendService {
     private final AccountService accounts;
     private final MerchantCategoriser categoriser;
     private final Clock clock;
+    private final MilestoneAlerts milestones;
 
-    public SpendService(JdbcClient jdbc, AccountService accounts, MerchantCategoriser categoriser, Clock clock) {
+    public SpendService(JdbcClient jdbc, AccountService accounts, MerchantCategoriser categoriser, Clock clock,
+            MilestoneAlerts milestones) {
         this.jdbc = jdbc;
         this.accounts = accounts;
         this.categoriser = categoriser;
         this.clock = clock;
+        this.milestones = milestones;
     }
 
     public record NewSpend(Long walletCardId, BigDecimal amount, String category, String merchant, String channel,
@@ -85,6 +87,7 @@ public class SpendService {
                 .param("u", userId).param("w", s.walletCardId()).param("a", s.amount())
                 .param("c", lower(category)).param("m", merchantNorm).param("ch", lower(channel))
                 .param("i", Boolean.TRUE.equals(s.international())).param("on", on).query(Long.class).single();
+        milestones.afterSpend(userId, s.walletCardId(), id);
         return find(userId, id);
     }
 
@@ -100,21 +103,6 @@ public class SpendService {
                 .update() == 0) {
             throw ApiException.notFound("spend");
         }
-    }
-
-    /** One wallet card's spends from {@code from} on, oldest first, as engine purchases. */
-    List<Purchase> purchases(long walletCardId, LocalDate from) {
-        record Row(BigDecimal amount, String category, String merchantNorm, String channel, boolean international,
-                LocalDate spentOn) {
-        }
-        return jdbc.sql("""
-                SELECT amount, category, merchant_norm, channel, international, spent_on FROM spend
-                WHERE wallet_card_id = :w AND spent_on >= :from ORDER BY spent_on, id""")
-                .param("w", walletCardId).param("from", from).query(Row.class).list().stream()
-                .map(r -> new Purchase(Category.valueOf(r.category().toUpperCase(Locale.ROOT)), r.merchantNorm(),
-                        r.amount(), r.spentOn(), Channel.valueOf(r.channel().toUpperCase(Locale.ROOT)),
-                        r.international()))
-                .toList();
     }
 
     private static final String SELECT = """
