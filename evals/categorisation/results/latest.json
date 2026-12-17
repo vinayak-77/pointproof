@@ -1,0 +1,11 @@
+{
+  "rows" : 347,
+  "known_rows" : 311,
+  "known_found_right" : 311,
+  "known_coverage" : 1.0,
+  "wrong_categories" : 0,
+  "unknown_and_trap_rows" : 36,
+  "unknown_and_trap_left_unknown" : 36,
+  "dictionary_merchants" : 310,
+  "misses" : [ ]
+}

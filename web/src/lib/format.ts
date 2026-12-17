@@ -37,3 +37,10 @@ export function formatDate(iso: string): string {
 export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso));
 }
+
+const rupeesExact = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Rupees with paise always shown: for figures compared side by side (pointproof-ui skill). */
+export function formatRupeesExact(value: number): string {
+  return rupeesExact.format(value);
+}
