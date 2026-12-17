@@ -99,6 +99,127 @@ const draft = () => ({
 
 const perClient = new Map();
 
+// Accounts and wallet (F3). Access tokens are unsigned JWT-shaped strings carrying the user id and exp, enough for
+// the web app's proxy to read the expiry. refreshCount lets a test see that the proxy refreshed.
+let users = new Map(); // email -> {id, email, created_at}
+let codes = new Map(); // email -> code
+let refreshTokens = new Map(); // token -> {userId, used}
+let wallets = new Map(); // userId -> [walletCard]
+let accessTtl = 900;
+let refreshCount = 0;
+let nextId = 1;
+
+function resetAccounts() {
+  users = new Map(); codes = new Map(); refreshTokens = new Map(); wallets = new Map();
+  accessTtl = 900; refreshCount = 0; nextId = 1;
+}
+
+function b64(o) {
+  return Buffer.from(JSON.stringify(o)).toString("base64url");
+}
+
+function session(user) {
+  const exp = Math.floor(Date.now() / 1000) + accessTtl;
+  const access = `${b64({ alg: "none" })}.${b64({ sub: String(user.id), exp })}.mock`;
+  const refresh = `r-${user.id}-${Math.random().toString(36).slice(2)}`;
+  refreshTokens.set(refresh, { userId: user.id, used: false });
+  return {
+    access_token: access,
+    access_expires_at: new Date(exp * 1000).toISOString(),
+    refresh_token: refresh,
+    refresh_expires_at: new Date(Date.now() + 30 * 864e5).toISOString(),
+    user,
+  };
+}
+
+function userFrom(req) {
+  const h = req.headers.authorization ?? "";
+  if (!h.startsWith("Bearer ")) return null;
+  try {
+    const { sub, exp } = JSON.parse(Buffer.from(h.slice(7).split(".")[1], "base64url").toString());
+    if (exp * 1000 < Date.now()) return null;
+    return [...users.values()].find((u) => u.id === Number(sub)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function authApi(req, res, path) {
+  if (req.headers.authorization !== `Bearer ${WEB_TOKEN}`) return send(res, 403, { error: "forbidden", details: [] });
+  const body = await readBody(req);
+  if (path === "/api/v1/auth/email/start") {
+    const email = String(body?.email ?? "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return send(res, 400, { error: "enter a valid email address", details: ["email"] });
+    codes.set(email, String(100000 + Math.floor(Math.random() * 900000)));
+    return send(res, 202);
+  }
+  if (path === "/api/v1/auth/email/verify") {
+    const email = String(body?.email ?? "").trim().toLowerCase();
+    if (!codes.has(email) || codes.get(email) !== body?.code) return send(res, 400, { error: "that code is not right", details: ["4 attempts left"] });
+    codes.delete(email);
+    if (!users.has(email)) users.set(email, { id: nextId++, email, created_at: now });
+    return send(res, 200, session(users.get(email)));
+  }
+  if (path === "/api/v1/auth/refresh") {
+    const t = refreshTokens.get(body?.refresh_token);
+    if (t?.used && Date.now() - t.used < 30_000) return send(res, 409, { error: "refresh token was just rotated", details: [] });
+    if (!t || t.used) return send(res, 401, { error: "sign in again", details: [] });
+    t.used = Date.now();
+    refreshCount++;
+    const user = [...users.values()].find((u) => u.id === t.userId);
+    return send(res, 200, session(user));
+  }
+  if (path === "/api/v1/auth/logout") {
+    refreshTokens.delete(body?.refresh_token);
+    return send(res, 204);
+  }
+  return send(res, 404, { error: "not found", details: [path] });
+}
+
+async function meApi(req, res, path) {
+  const user = userFrom(req);
+  if (!user) return send(res, 401, { error: "sign in again", details: [] });
+  const wallet = wallets.get(user.id) ?? [];
+  wallets.set(user.id, wallet);
+  if (path === "/api/v1/me" && req.method === "GET") return send(res, 200, user);
+  if (path === "/api/v1/me" && req.method === "DELETE") {
+    users.delete(user.email);
+    wallets.delete(user.id);
+    return send(res, 204);
+  }
+  if (path === "/api/v1/me/wallet" && req.method === "GET") return send(res, 200, wallet);
+  if (path === "/api/v1/me/wallet" && req.method === "POST") {
+    const body = await readBody(req);
+    const c = catalogue.find((x) => x.slug === body?.card_slug);
+    if (!c) return send(res, 404, { error: "card not found", details: [] });
+    if (wallet.some((w) => w.card.slug === c.slug)) return send(res, 409, { error: `${c.name} is already in your wallet`, details: [] });
+    const item = {
+      id: nextId++, card: { slug: c.slug, name: c.name, issuer: c.issuer, network: c.network, published_version: c.published_version },
+      nickname: null, statement_day: null, anniversary_month: null, anniversary_year: null, preferred_redemption: null,
+      redemption_options: c.published_version ? ["statement_credit"] : [], added_at: now,
+    };
+    wallet.push(item);
+    return send(res, 201, item);
+  }
+  const m = path.match(/^\/api\/v1\/me\/wallet\/(\d+)$/);
+  if (m) {
+    const at = wallet.findIndex((w) => w.id === Number(m[1]));
+    if (at < 0) return send(res, 404, { error: "wallet card not found", details: [] });
+    if (req.method === "DELETE") {
+      wallet.splice(at, 1);
+      return send(res, 204);
+    }
+    const body = await readBody(req);
+    const problems = [];
+    if (body.nickname && /\d{12,19}/.test(body.nickname.replace(/[\s.-]/g, ""))) problems.push("nickname: this looks like a card number. PointProof never needs your card number");
+    if (body.statement_day != null && (body.statement_day < 1 || body.statement_day > 31)) problems.push("statement_day: 1 to 31");
+    if (problems.length) return send(res, 400, { error: "some settings are not valid", details: problems });
+    Object.assign(wallet[at], body);
+    return send(res, 200, wallet[at]);
+  }
+  return send(res, 404, { error: "not found", details: [path] });
+}
+
 async function publicApi(req, res, path, url) {
   if (path === "/api/v1/cards" && req.method === "GET") {
     const words = (url.searchParams.get("q") ?? "").toLowerCase().split(/\s+/).filter(Boolean);
@@ -147,8 +268,17 @@ createServer(async (req, res) => {
     published = null;
     reports = [freshReport()];
     perClient.clear();
+    resetAccounts();
     return send(res, 204);
   }
+  if (path === "/__code") return send(res, 200, { code: codes.get(url.searchParams.get("email")) ?? null });
+  if (path === "/__short-access") {
+    accessTtl = 30;
+    return send(res, 204);
+  }
+  if (path === "/__stats") return send(res, 200, { refresh_count: refreshCount });
+  if (path.startsWith("/api/v1/auth/")) return authApi(req, res, path);
+  if (path === "/api/v1/me" || path.startsWith("/api/v1/me/")) return meApi(req, res, path);
   if (path.startsWith("/api/v1/")) return publicApi(req, res, path, url);
   if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: "unauthorised", details: [] });
   const body = req.method === "GET" ? null : await readBody(req);

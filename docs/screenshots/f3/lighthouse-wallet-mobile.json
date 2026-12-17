@@ -1,0 +1,17 @@
+{
+  "url": "/wallet (signed in, mock core-api, one card)",
+  "form_factor": "mobile",
+  "lighthouse": "12.8.2",
+  "fetched": "2026-12-17T07:37:08.362Z",
+  "scores": {
+    "performance": 98,
+    "accessibility": 100,
+    "best-practices": 100
+  },
+  "metrics": {
+    "first-contentful-paint": "0.8\u00a0s",
+    "largest-contentful-paint": "2.1\u00a0s",
+    "total-blocking-time": "140\u00a0ms",
+    "cumulative-layout-shift": "0"
+  }
+}

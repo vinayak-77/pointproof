@@ -1,5 +1,6 @@
 package com.pointproof.core.security;
 
+import com.pointproof.core.account.AccessTokens;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,25 +12,28 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
- * Until F3 brings sign-in, access is by bearer token (F2 D5): /admin/** needs the admin token, /internal/** the
- * service token. Health and the public read-only card API are open; everything else is denied.
+ * Bearer tokens (F2 D5): /admin/** needs the admin token, /internal/** the service token, /api/v1/auth/** the web
+ * app's server token (F3), /api/v1/me/** a signed-in user's access token (F3). Health and the public card API are
+ * open; everything else is denied.
  */
 @Configuration
 @EnableConfigurationProperties(SecurityProperties.class)
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http, SecurityProperties properties) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, SecurityProperties properties, AccessTokens userTokens) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
                 .logout(l -> l.disable())
-                .addFilterBefore(new TokenAuthFilter(properties), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new TokenAuthFilter(properties, userTokens), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/v1/cards/**").permitAll()
+                        .requestMatchers("/api/v1/auth/**").hasRole("WEB")
+                        .requestMatchers("/api/v1/me", "/api/v1/me/**").hasRole("USER")
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/internal/**").hasRole("SERVICE")

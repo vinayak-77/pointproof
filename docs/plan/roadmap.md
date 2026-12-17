@@ -200,6 +200,7 @@ flowchart LR
 ## F3 Accounts, web app and wallet
 
 **Why:** everything personal needs a signed-in user and their cards.
+**Status:** Built 2026-12-17, in review (stacked on F4). Decisions: [`docs/decisions/F3-accounts-wallet.md`](../decisions/F3-accounts-wallet.md). Explainer: [`docs/explainers/F3-accounts-wallet.md`](../explainers/F3-accounts-wallet.md). Needs Vinayak: Google client id, email provider.
 **Depends on:** F0. **Estimate:** 1 week.
 
 **Flow (user):** open the site on a phone → sign in with Google or an email code → an empty wallet prompts "Add the cards you hold" → search and add cards → optionally set the statement day and card anniversary for each → the wallet shows the cards.
