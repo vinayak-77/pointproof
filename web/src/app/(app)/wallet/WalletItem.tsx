@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { button, input, label } from "@/components/ui";
-import type { WalletCard } from "@/lib/types";
+import type { PointsLot, WalletCard } from "@/lib/types";
 import { monthName, settingsLine, words } from "@/lib/wallet";
 
 import { removeCard, saveSettings, type Settings } from "./actions";
+import { PointsLots } from "./PointsLots";
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
 /** A wallet card: the card object, its settings line, and an edit form behind a button. */
-export function WalletItem({ card }: { card: WalletCard }) {
+export function WalletItem({ card, lots = [] }: { card: WalletCard; lots?: PointsLot[] }) {
   const [editing, setEditing] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<{ error: string; details: string[] } | null>(null);
@@ -150,6 +151,7 @@ export function WalletItem({ card }: { card: WalletCard }) {
             ) : null}
           </div>
         ) : null}
+        <PointsLots card={card} lots={lots} />
       </div>
     </li>
   );

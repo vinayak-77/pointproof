@@ -4,6 +4,7 @@
 //   node e2e/screenshots.mjs ../docs/screenshots/f4 f4
 //   node e2e/screenshots.mjs ../docs/screenshots/f5 f5
 //   node e2e/screenshots.mjs ../docs/screenshots/f8 f8
+//   node e2e/screenshots.mjs ../docs/screenshots/f10 f10
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
@@ -39,7 +40,7 @@ const f3 = [
   { name: "account", path: "/account" },
   { name: "ask", path: "/ask" },
 ];
-const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" ? [] : f2;
+const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" ? [] : f2;
 const MOCK = process.env.MOCK_URL ?? "http://localhost:4010";
 
 async function signIn(page, email) {
@@ -106,6 +107,36 @@ async function f8Screens(page, suffix, email) {
   await shot("inbox-read");
 }
 
+// F10: points on a wallet card: none yet, the add form, two lots (one inside 30 days), and an expiry reminder.
+async function f10Screens(page, suffix, email) {
+  const shot = (name) => page.screenshot({ path: `${out}/${name}-${suffix}.png`, fullPage: true });
+  await page.goto(base + "/wallet/add", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Add Demo Bank Gold" }).click();
+  await page.waitForURL(/\/wallet$/);
+  await page.waitForLoadState("networkidle");
+  await shot("points-none");
+  const add = async (points, date) => {
+    await page.getByRole("button", { name: "Add points" }).click();
+    await page.getByLabel("Points", { exact: true }).fill(points);
+    await page.getByLabel("Expiry date").fill(date);
+  };
+  await add("12000", "2027-01-29");
+  await shot("points-form");
+  await page.getByRole("button", { name: "Save points" }).click();
+  await page.getByText("12,000 pts").waitFor();
+  await add("800", "2026-12-20");
+  await page.getByRole("button", { name: "Save points" }).click();
+  await page.getByText("800 pts").waitFor();
+  await page.waitForLoadState("networkidle");
+  await shot("points-lots");
+  await page.request.get(`${MOCK}/__notify?email=${encodeURIComponent(email)}&count=1`);
+  await page.goto(base + "/notifications", { waitUntil: "networkidle" });
+  await page.getByRole("main").getByRole("listitem").first().getByRole("link").click();
+  await page.getByRole("link", { name: "Open" }).waitFor();
+  await page.waitForLoadState("networkidle");
+  await shot("points-reminder");
+}
+
 const browser = await chromium.launch();
 for (const scheme of ["light", "dark"]) {
   for (const width of [360, 1280]) {
@@ -126,6 +157,12 @@ for (const scheme of ["light", "dark"]) {
       await page.request.get(`${MOCK}/__reset`);
       await signIn(page, email);
       await f8Screens(page, `${width}-${scheme}`, email);
+    }
+    if (set === "f10") {
+      const email = `screens-${scheme}-${width}@example.com`;
+      await page.request.get(`${MOCK}/__reset`);
+      await signIn(page, email);
+      await f10Screens(page, `${width}-${scheme}`, email);
     }
     if (set === "f3") {
       await page.request.get(`${MOCK}/__reset`);

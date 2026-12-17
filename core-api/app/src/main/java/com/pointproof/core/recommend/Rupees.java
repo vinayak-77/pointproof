@@ -4,18 +4,18 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /** Rupees with Indian digit grouping and two decimals ("₹1,50,000.00"), for server-written sentences. */
-final class Rupees {
+public final class Rupees {
 
     private Rupees() {
     }
 
     /** Like {@link #format} but without ".00" for whole rupees ("₹1,50,000"), for amounts stated in rules. */
-    static String formatStated(BigDecimal amount) {
+    public static String formatStated(BigDecimal amount) {
         String s = format(amount);
         return s.endsWith(".00") ? s.substring(0, s.length() - 3) : s;
     }
 
-    static String format(BigDecimal amount) {
+    public static String format(BigDecimal amount) {
         BigDecimal a = amount.setScale(2, RoundingMode.FLOOR);
         String sign = a.signum() < 0 ? "-" : "";
         String plain = a.abs().toPlainString();

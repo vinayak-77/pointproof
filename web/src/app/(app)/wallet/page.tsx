@@ -6,7 +6,7 @@ import { CoreErrorNotice } from "@/components/CoreErrorNotice";
 import { Loading, button } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { userCore } from "@/lib/session";
-import type { WalletCard } from "@/lib/types";
+import type { PointsLot, WalletCard } from "@/lib/types";
 
 import { WalletItem } from "./WalletItem";
 
@@ -23,8 +23,12 @@ export default function WalletPage() {
 async function Wallet() {
   await connection();
   let cards: WalletCard[];
+  let lots: PointsLot[];
   try {
-    cards = await userCore<WalletCard[]>("/api/v1/me/wallet", {}, "/wallet");
+    [cards, lots] = await Promise.all([
+      userCore<WalletCard[]>("/api/v1/me/wallet", {}, "/wallet"),
+      userCore<PointsLot[]>("/api/v1/me/points", {}, "/wallet"),
+    ]);
   } catch (e) {
     return (
       <div className="pt-8">
@@ -63,7 +67,7 @@ async function Wallet() {
       </section>
       <ul className="space-y-8">
         {cards.map((c) => (
-          <WalletItem key={c.id} card={c} />
+          <WalletItem key={c.id} card={c} lots={lots.filter((l) => l.wallet_card_id === c.id)} />
         ))}
       </ul>
     </>
