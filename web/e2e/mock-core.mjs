@@ -45,6 +45,8 @@ const catalogue = [
   { slug: card.slug, name: card.name, issuer: card.issuer, network: card.network, variant: null,
     published_version: 1, published_at: "2026-12-15T10:00:00Z", last_checked_at: "2026-12-16T04:00:00Z" },
   { ...classic, published_version: null, published_at: null, last_checked_at: null },
+  { slug: "demo-cashback", name: "Demo Cashback", issuer: "Demo Bank", network: "visa", variant: null,
+    published_version: 1, published_at: "2026-12-15T10:00:00Z", last_checked_at: "2026-12-16T04:00:00Z" },
 ];
 const publicRules = {
   version: 1,
@@ -108,8 +110,10 @@ let wallets = new Map(); // userId -> [walletCard]
 let accessTtl = 900;
 let refreshCount = 0;
 let nextId = 1;
+let spends = []; // {id, userId, wallet_card_id, ...}
 
 function resetAccounts() {
+  spends = [];
   users = new Map(); codes = new Map(); refreshTokens = new Map(); wallets = new Map();
   accessTtl = 900; refreshCount = 0; nextId = 1;
 }
@@ -201,6 +205,15 @@ async function meApi(req, res, path) {
     wallet.push(item);
     return send(res, 201, item);
   }
+  if (path === "/api/v1/me/recommend" && req.method === "POST") return send(res, 200, recommend(await readBody(req), wallet, user));
+  if (path === "/api/v1/me/spends" && req.method === "GET") return send(res, 200, spends.filter((x) => x.userId === user.id));
+  if (path === "/api/v1/me/spends" && req.method === "POST") {
+    const body = await readBody(req);
+    if (!wallet.some((w) => w.id === body.wallet_card_id)) return send(res, 404, { error: "wallet card not found", details: [] });
+    const item = { id: nextId++, userId: user.id, ...body, spent_on: "2026-12-17", created_at: now };
+    spends.push(item);
+    return send(res, 201, item);
+  }
   const m = path.match(/^\/api\/v1\/me\/wallet\/(\d+)$/);
   if (m) {
     const at = wallet.findIndex((w) => w.id === Number(m[1]));
@@ -259,6 +272,53 @@ async function readBody(req) {
   return raw ? JSON.parse(raw) : null;
 }
 
+// F5: a canned answer in core's shape, with the figures core gives for the same purchase in RecommendIT
+// (Demo Bank Gold 400 points = ₹80.00 on dining ₹1,500; Demo Cashback 15 points = ₹15.00). The real ranking is
+// tested in core; this only drives the screen.
+const goldOption = {
+  rank: 1, wallet_card_id: 0, card: { slug: "demo-bank-gold", name: "Demo Bank Gold", issuer: "Demo Bank" }, nickname: null,
+  rule_version: 1, earned: 400, unit: "points", value: 80.0, redemption_key: "statement-credit", redemption_type: "statement_credit",
+  preferred_redemption: false, less_than_best: 0, applied_rule_keys: ["base", "dining-10x"], caps_hit: [], milestones_reached: [],
+  explanation: [
+    { rule_key: "base", description: "Base earn: 4 points per ₹150 on ₹1,500, so 40 points", delta: 40 },
+    { rule_key: "dining-10x", description: "Dining 10x by rule dining-10x: 360 bonus points", delta: 360 },
+  ],
+  sources: [],
+  assumptions: [
+    "Your statement date is not set, so statement-cycle limits are counted by calendar month.",
+    "No spends recorded on this card since 1 Dec 2026, so its limits are counted from zero.",
+  ],
+};
+const cashbackOption = {
+  ...goldOption, rank: 2, card: { slug: "demo-cashback", name: "Demo Cashback", issuer: "Demo Bank" }, earned: 15, value: 15.0,
+  redemption_key: "cash", redemption_type: "cashback", less_than_best: 65.0, applied_rule_keys: ["base"],
+  explanation: [{ rule_key: "base", description: "Base earn: 1 point per ₹100 on ₹1,500, so 15 points", delta: 15 }],
+};
+function recommend(body, wallet) {
+  const base = { merchant_name: null, merchant_norm: null, category: body.category, category_source: "you", needs_category: false,
+    amount: body.amount, channel: body.channel, international: !!body.international, date: "2026-12-17", cards: [], unverified: [] };
+  if (!body.category && /sharma/i.test(body.merchant ?? "")) {
+    return { ...base, merchant_norm: "sharma-sweets", category: null, category_source: "unknown", needs_category: true,
+      reason: "PointProof does not know this merchant yet. Pick its category." };
+  }
+  const answer = { ...base, category: body.category ?? "dining", category_source: body.category ? "you" : "dictionary",
+    merchant_name: body.merchant ? "Starbucks" : null, merchant_norm: body.merchant ? "starbucks" : null };
+  const quotes = publicRules.sources.filter((s) => ["base", "dining-10x", "statement-credit"].includes(s.rule_key));
+  for (const w of wallet) {
+    if (w.card.slug === "demo-bank-gold") answer.cards.push({ ...goldOption, wallet_card_id: w.id, sources: quotes });
+    else if (w.card.slug === "demo-cashback") answer.cards.push({ ...cashbackOption, wallet_card_id: w.id });
+    else answer.unverified.push({ wallet_card_id: w.id, card: { slug: w.card.slug, name: w.card.name, issuer: w.card.issuer },
+      nickname: w.nickname, why: "Its reward rules are not verified yet, so PointProof shows no figure for it." });
+  }
+  answer.cards.sort((a, b) => a.rank - b.rank);
+  if (answer.cards.length === 1) answer.cards[0] = { ...answer.cards[0], rank: 1, less_than_best: 0 };
+  answer.reason = wallet.length === 0 ? "Add a card to your wallet to compare."
+    : answer.cards.length === 0 ? "None of your cards has verified rules yet, so PointProof cannot compare them."
+    : answer.cards.length === 1 ? `${answer.cards[0].card.name} earns \u20b9${answer.cards[0].value.toFixed(2)} here.`
+    : "Demo Bank Gold earns \u20b980.00 here, \u20b965.00 more than your Demo Cashback.";
+  return answer;
+}
+
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   const path = url.pathname;
@@ -276,6 +336,7 @@ createServer(async (req, res) => {
     accessTtl = 30;
     return send(res, 204);
   }
+  if (path === "/__spends") return send(res, 200, spends);
   if (path === "/__stats") return send(res, 200, { refresh_count: refreshCount });
   if (path.startsWith("/api/v1/auth/")) return authApi(req, res, path);
   if (path === "/api/v1/me" || path.startsWith("/api/v1/me/")) return meApi(req, res, path);
