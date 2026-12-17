@@ -41,7 +41,10 @@ public class RefreshRepository {
     }
 
     public void updateStatus(long id, String status) {
-        jdbc.sql("UPDATE refresh SET status = :status WHERE id = :id").param("id", id).param("status", status).update();
+        jdbc.sql("""
+                UPDATE refresh SET status = :status,
+                    finished_at = CASE WHEN :status IN ('unchanged', 'done', 'failed') THEN now() END
+                WHERE id = :id""").param("id", id).param("status", status).update();
     }
 
     public void linkExtractJob(long id, long jobId) {
@@ -50,7 +53,9 @@ public class RefreshRepository {
 
     /** Every refresh waiting on this extract job (it can be shared when two refreshes saw the same documents). */
     public void finishExtracting(long extractJobId, String status) {
-        jdbc.sql("UPDATE refresh SET status = :status WHERE extract_job_id = :job AND status = 'extracting'")
+        jdbc.sql("""
+                UPDATE refresh SET status = :status, finished_at = now()
+                WHERE extract_job_id = :job AND status = 'extracting'""")
                 .param("job", extractJobId).param("status", status).update();
     }
 }

@@ -229,12 +229,13 @@ flowchart LR
 ## F4 Card pages with citations
 
 **Why:** the proof edge, visible to anyone, and a source of search traffic.
+**Status:** Built 2026-12-17, in review (stacked on F2). Decisions: [`docs/decisions/F4-card-pages.md`](../decisions/F4-card-pages.md). Explainer: [`docs/explainers/F4-card-pages.md`](../explainers/F4-card-pages.md).
 **Depends on:** F2. **Estimate:** 0.5 week.
 
 **Flow (visitor):** search or browse cards → open a card page → see the earn rate, accelerated categories, caps, exclusions, milestones, fees and redemption values → each line has a "source" link that opens the quoted sentence, the document link and the fetch date.
 
 **F4-S1 Public card page.** As a visitor I want each card's rules in plain words with their sources so that I can check them myself.
-- `/cards/{id}` is public, server-rendered, and has a title and description for search engines.
+- `/cards/{slug}` is public, server-rendered, and has a title and description for search engines.
 - Every rule shown has its quote, source URL and "as read on {date}".
 - The page shows the published version number and the "last checked" date.
 - A card with no published rule set shows "Rules not yet verified" and no numbers.

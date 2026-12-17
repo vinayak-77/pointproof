@@ -17,7 +17,7 @@ export default defineConfig({
     {
       command: "node e2e/mock-core.mjs",
       port: MOCK,
-      env: { ADMIN_API_TOKEN: "test-admin-token", MOCK_CORE_PORT: String(MOCK) },
+      env: { ADMIN_API_TOKEN: "test-admin-token", WEB_API_TOKEN: "test-web-token", MOCK_CORE_PORT: String(MOCK) },
       reuseExistingServer: false,
     },
     {
@@ -26,6 +26,7 @@ export default defineConfig({
       env: {
         CORE_API_URL: `http://localhost:${MOCK}`,
         ADMIN_API_TOKEN: "test-admin-token",
+        WEB_API_TOKEN: "test-web-token",
         ADMIN_UI_USER: "reviewer",
         ADMIN_UI_PASSWORD: "test-password",
       },

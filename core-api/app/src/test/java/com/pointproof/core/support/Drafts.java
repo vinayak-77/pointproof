@@ -57,6 +57,25 @@ public final class Drafts {
                 .single();
     }
 
+    /** For {@link #extraction()} (dining 10x): adds three golden examples, approves everything and publishes the draft. */
+    public void publish(long draftId) {
+        String[][] examples = {{"shopping 1500", "shopping", "", "40"}, {"dining 1500", "dining", "", "400"},
+                {"dining 1500 near cap", "dining", "\"state\": {\"cap_used\": {\"dining-cap\": 2400}},", "140"}};
+        long existing = jdbc.sql("SELECT count(*) FROM golden_example").query(Long.class).single();
+        for (String[] e : existing > 0 ? new String[0][] : examples) {
+            String body = """
+                    {"name": "%s", "purchase": {"category": "%s", "amount": 1500, "date": "2027-01-15",
+                     "channel": "offline", "international": false}, %s "expected_units": %s,
+                     "source_note": "F1 worked example"}""".formatted(e[0], e[1], e[2], e[3]);
+            assertThat(http.post("/admin/cards/" + cardId + "/golden-examples", TestHttp.ADMIN, body).statusCode())
+                    .isEqualTo(201);
+        }
+        approveAll(draftId);
+        HttpResponse<String> r = http.post("/admin/review/drafts/" + draftId + "/publish", TestHttp.ADMIN,
+                "{\"reviewer\": \"vinayak\"}");
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+    }
+
     /** Approves every open item: quote problems first, then the rules. */
     public void approveAll(long draftId) {
         var ids = jdbc.sql("""
