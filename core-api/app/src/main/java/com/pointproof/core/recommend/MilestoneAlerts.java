@@ -118,7 +118,7 @@ public class MilestoneAlerts {
         return out;
     }
 
-    static String periodWords(Milestone m) {
+    public static String periodWords(Milestone m) {
         return switch (m.period()) {
             case STATEMENT_CYCLE -> "in this statement cycle";
             case CALENDAR_MONTH -> "this month";
@@ -128,10 +128,10 @@ public class MilestoneAlerts {
         };
     }
 
-    static String reward(RuleSet rules, Milestone m) {
+    public static String reward(RuleSet rules, Milestone m) {
         return switch (m.reward()) {
             case Bonus b -> rules.rewardUnit() == RewardUnit.POINTS
-                    ? b.amount().stripTrailingZeros().toPlainString() + " bonus points"
+                    ? com.pointproof.core.points.Numbers.group(b.amount().longValueExact()) + " bonus points"
                     : Rupees.formatStated(b.amount()) + " bonus cashback";
             case Voucher v -> v.description() + " worth " + Rupees.formatStated(v.value());
             case Benefit b -> b.description();

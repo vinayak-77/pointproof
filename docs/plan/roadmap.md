@@ -426,6 +426,7 @@ flowchart LR
 ## F11 Milestone and fee waiver tracker
 
 **Why:** a decision at the moment it matters: "Spend ₹38,000 more by 15 March to waive the fee. Here's whether that's worth it."
+**Status:** Built 2026-12-20, in review, from spends recorded by hand (F7 statements will add more). Decisions: [`docs/decisions/F11-targets.md`](../decisions/F11-targets.md). Explainer: [`docs/explainers/F11-targets.md`](../explainers/F11-targets.md).
 **Depends on:** F7, F8. **Estimate:** 1 week.
 
 **Flow (user):** each wallet card shows progress bars for its milestones and fee waiver (spent so far, target, and the deadline from the anniversary) → a "worth it?" line → Notifications nudge when a target is within reach.

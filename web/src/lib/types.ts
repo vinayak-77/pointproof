@@ -248,3 +248,42 @@ export type PointsLot = {
   values: PointsValue[];
   unvalued: string | null;
 };
+
+/** F11: the rupee comparison for what is left of a target. Figures are null when there is nothing to compare. */
+export type TargetWorth = {
+  amount: number;
+  here: number | null;
+  fee_saved: number | null;
+  other_card: string | null;
+  other: number | null;
+  difference: number | null;
+  text: string;
+};
+
+/** F11: one milestone or the fee waiver of a wallet card. */
+export type Target = {
+  key: string;
+  kind: "milestone" | "fee_waiver";
+  label: string;
+  rule_key: string;
+  threshold: number;
+  spent: number | null;
+  remaining: number | null;
+  percent: number;
+  reached: boolean;
+  period_start: string | null;
+  deadline: string | null;
+  days_left: number | null;
+  reward: string;
+  reward_value: number | null;
+  worth: TargetWorth | null;
+  blocked: string | null;
+};
+
+export type CardTargets = {
+  wallet_card_id: number;
+  card: { slug: string; name: string; issuer: string };
+  nickname: string | null;
+  targets: Target[];
+  message: string | null;
+};

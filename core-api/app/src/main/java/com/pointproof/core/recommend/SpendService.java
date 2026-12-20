@@ -26,7 +26,7 @@ public class SpendService {
     public static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     static final BigDecimal MAX_AMOUNT = new BigDecimal("10000000");
     /** Long enough for a card year and a quarter; older spends never change a current counter. */
-    static final int KEEP_DAYS = 400;
+    public static final int KEEP_DAYS = 400;
 
     private final JdbcClient jdbc;
     private final AccountService accounts;

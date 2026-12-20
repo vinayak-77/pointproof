@@ -5,10 +5,12 @@ import com.pointproof.engine.Milestone;
 import com.pointproof.engine.Period;
 import com.pointproof.engine.PeriodState;
 import com.pointproof.engine.Purchase;
+import com.pointproof.engine.RewardResult;
 import com.pointproof.engine.RewardsEngine;
 import com.pointproof.engine.RuleSet;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,8 +28,11 @@ public final class PeriodStates {
 
     private final RewardsEngine engine = new RewardsEngine();
 
-    /** The state on {@code at}, and how many recorded spends fall in the current statement cycle. */
-    public record Replay(PeriodState state, LocalDate cycleStart, int spendsThisCycle) {
+    /**
+     * The state on {@code at}, how many recorded spends fall in the current statement cycle, and the engine's result
+     * for each spend in the order given ({@code null} for a spend dated after {@code at}, which is not replayed).
+     */
+    public record Replay(PeriodState state, LocalDate cycleStart, int spendsThisCycle, List<RewardResult> results) {
     }
 
     /**
@@ -45,18 +50,22 @@ public final class PeriodStates {
         }
         Roller roller = new Roller(windows, periods);
         PeriodState state = new PeriodState(Map.of(), Map.of(), BigDecimal.ZERO, cardOpenedOn);
+        List<RewardResult> results = new ArrayList<>(spends.size());
         for (Purchase spend : spends) {
             if (spend.date().isAfter(at)) {
+                results.add(null);
                 continue;
             }
             state = roller.roll(state, spend.date());
-            state = engine.evaluate(rules, spend, state).newState();
+            RewardResult result = engine.evaluate(rules, spend, state);
+            results.add(result);
+            state = result.newState();
         }
         state = roller.roll(state, at);
         LocalDate cycleStart = windows.start(Period.STATEMENT_CYCLE, at);
         int thisCycle = (int) spends.stream()
                 .filter(s -> !s.date().isBefore(cycleStart) && !s.date().isAfter(at)).count();
-        return new Replay(state, cycleStart, thisCycle);
+        return new Replay(state, cycleStart, thisCycle, results);
     }
 
     /** Remembers the period each counter belongs to, and empties it when a new period starts. */
