@@ -167,12 +167,18 @@ let inbox = []; // {id, userId, type, title, body, link, created_at, read_at}
 let lots = []; // {id, userId, wallet_card_id, points, expires_on} (F10)
 let profiles = new Map(); // userId -> questionnaire (F12)
 let statements = []; // {userId, summary, transactions} (F7)
+let chats = []; // {id, userId, title, created_at, updated_at, messages} (F6)
+let chatPaused = false;
+let chatUsed = new Map(); // userId -> questions today
 
 function resetAccounts() {
   spends = [];
   lots = [];
   profiles = new Map();
   statements = [];
+  chats = [];
+  chatPaused = false;
+  chatUsed = new Map();
   inbox = [];
   users = new Map(); codes = new Map(); refreshTokens = new Map(); wallets = new Map();
   accessTtl = 900; refreshCount = 0; nextId = 1;
@@ -260,6 +266,7 @@ async function meApi(req, res, path) {
     return send(res, 201, { id: 1 });
   }
   if (path === "/api/v1/me/wallet" && req.method === "GET") return send(res, 200, wallet);
+  if (path.startsWith("/api/v1/me/chat")) return chatApi(req, res, path, user);
   if (path.startsWith("/api/v1/me/statements")) return statementsApi(req, res, path, user, wallet);
   if (path === "/api/v1/me/wallet" && req.method === "POST") {
     const body = await readBody(req);
@@ -483,6 +490,86 @@ async function statementsApi(req, res, path, user, wallet) {
   return send(res, 405, { error: "method not allowed", details: [] });
 }
 
+// F6 chat: answers written by hand, as the AI service's checked answers would arrive (status lines, then one answer).
+const CHAT_QUOTA = 30;
+
+function cite(n, ruleKey) {
+  const s = publicRules.sources.find((x) => x.rule_key === ruleKey);
+  return { n, key: `demo-bank-gold/${ruleKey}`, card: "Demo Bank Gold", quote: s.quote, url: s.url, fetched_at: s.fetched_at };
+}
+
+function chatAnswer(question) {
+  if (/starbucks|dinner/i.test(question)) {
+    return { status: ["Working out what each card earns"], text: "Use Demo Bank Gold: it earns \u20b980.00 here, as 400 Reward Points at \u20b90.20 each [1] [2]. Your Demo Cashback would earn \u20b915.00.",
+      citations: [cite(1, "dining-10x"), cite(2, "statement-credit")], outcome: "grounded" };
+  }
+  if (/annual fee/i.test(question)) {
+    return { status: ["Reading the card's rules"], text: "Demo Bank Gold's annual fee is \u20b92,500, and the bank waives it when you spend \u20b93,00,000 in a year [1].",
+      citations: [cite(1, "fees")], outcome: "grounded" };
+  }
+  if (/lounge/i.test(question)) {
+    return { status: ["Searching the bank's terms"], text: "The card terms PointProof holds say nothing about airport lounge access, so I cannot tell you whether your cards include it. The bank's own site is the place to check.",
+      citations: [], outcome: "grounded" };
+  }
+  if (/invest|shares|loan/i.test(question)) {
+    return { status: [], text: "I can only help with credit card rewards, fees and terms. Ask me which card to use for a purchase.", citations: [], outcome: "declined" };
+  }
+  return { status: ["Working out what each card earns", "Checking the figures"],
+    text: "I could not check a written answer against PointProof's figures, so here is what the rewards engine worked out.\nDemo Bank Gold: \u20b980.00 [1].\nDemo Cashback: \u20b915.00.",
+    citations: [cite(1, "dining-10x")], outcome: "template" };
+}
+
+async function chatApi(req, res, path, user) {
+  const used = chatUsed.get(user.id) ?? 0;
+  if (path === "/api/v1/me/chat/status" && req.method === "GET") {
+    return send(res, 200, chatPaused
+      ? { mode: "form", reason: "Chat is paused for the rest of this month. The best-card form still works.", daily_quota: CHAT_QUOTA, remaining_today: CHAT_QUOTA - used }
+      : { mode: "chat", reason: null, daily_quota: CHAT_QUOTA, remaining_today: CHAT_QUOTA - used });
+  }
+  if (path === "/api/v1/me/chats" && req.method === "GET") {
+    return send(res, 200, chats.filter((c) => c.userId === user.id).sort((a, b) => b.id - a.id)
+      .map(({ id, title, created_at, updated_at }) => ({ id, title, created_at, updated_at })));
+  }
+  const one = path.match(/^\/api\/v1\/me\/chats\/(\d+)$/);
+  if (one) {
+    const c = chats.find((x) => x.id === Number(one[1]) && x.userId === user.id);
+    if (!c) return send(res, 404, { error: "conversation not found", details: [] });
+    if (req.method === "DELETE") {
+      chats = chats.filter((x) => x !== c);
+      return send(res, 204);
+    }
+    return send(res, 200, { id: c.id, title: c.title, messages: c.messages });
+  }
+  if (path === "/api/v1/me/chat" && req.method === "POST") {
+    const body = await readBody(req);
+    const message = String(body?.message ?? "").trim();
+    if (!message || message.length > 1000) return send(res, 400, { error: "ask a question of 1 to 1000 characters", details: [] });
+    if (chatPaused) return send(res, 503, { error: "Chat is paused for the rest of this month. The best-card form still works.", details: [], data: { mode: "form" } });
+    if (used >= CHAT_QUOTA) return send(res, 429, { error: "you have asked 30 questions today, the most for one day. The best-card form still works.", details: [] });
+    chatUsed.set(user.id, used + 1);
+    let c = body.conversation_id ? chats.find((x) => x.id === body.conversation_id && x.userId === user.id) : null;
+    if (body.conversation_id && !c) return send(res, 404, { error: "conversation not found", details: [] });
+    if (!c) {
+      c = { id: 500 + chats.length + 1, userId: user.id, title: message.slice(0, 80), created_at: now, updated_at: now, messages: [] };
+      chats.push(c);
+    }
+    c.messages.push({ id: nextId++, role: "user", text: message, citations: [], outcome: null, created_at: now });
+    const a = chatAnswer(message);
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+    const event = (name, data) => res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
+    event("conversation", { conversation_id: c.id });
+    for (const line of a.status) {
+      event("status", { text: line });
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    c.messages.push({ id: nextId++, role: "assistant", text: a.text, citations: a.citations, outcome: a.outcome, created_at: now });
+    event("answer", { text: a.text, citations: a.citations, outcome: a.outcome });
+    event("done", {});
+    return res.end();
+  }
+  return send(res, 404, { error: "not found", details: [] });
+}
+
 function statementReport(st) {
   const s = st.summary;
   const notes = [
@@ -586,6 +673,10 @@ createServer(async (req, res) => {
     invites = freshInvites();
     perClient.clear();
     resetAccounts();
+    return send(res, 204);
+  }
+  if (path === "/__chat-paused") {
+    chatPaused = true;
     return send(res, 204);
   }
   if (path === "/__code") return send(res, 200, { code: codes.get(url.searchParams.get("email")) ?? null });

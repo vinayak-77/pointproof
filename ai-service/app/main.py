@@ -1,8 +1,10 @@
 from fastapi import FastAPI
 
+from app.chat.api import router as chat_router
 from app.settings import get_settings
 
 app = FastAPI(title="PointProof AI service")
+app.include_router(chat_router)
 
 
 @app.get("/health")

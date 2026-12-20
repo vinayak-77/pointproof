@@ -6,11 +6,16 @@ Answers come from recorded files in ai-service/fixtures/llm/<purpose>/*.json. Ea
 (files are read in name order). A file named default.json answers anything else. With no match the
 call fails as a permanent error, so a missing recording is visible instead of a made-up answer.
 
+A recording for a tool-using feature (chat, F6) has "steps" instead of "output": step N answers the
+Nth model call after the user's question (tool rounds count), each with its stop_reason and content
+blocks (text or tool_use), so one recording plays a whole turn.
+
 Every answer reports model "mock" and zero tokens, so it is logged like a real call at $0.
 Recorded answers are written by hand from the fictional Demo Bank fixtures; they are not model
 output.
 """
 
+import copy
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,6 +34,7 @@ class Recording:
     match: str | None
     stop_reason: str
     output: Any
+    steps: list[dict[str, Any]] | None = None
 
 
 def load(purpose: str, root: Path = FIXTURES) -> list[Recording]:
@@ -43,37 +49,68 @@ def load(purpose: str, root: Path = FIXTURES) -> list[Recording]:
                 name=path.stem,
                 match=None if path.stem == "default" else raw["match"],
                 stop_reason=raw.get("stop_reason", "end_turn"),
-                output=raw["output"],
+                output=raw.get("output"),
+                steps=raw.get("steps"),
             )
         )
     # default.json last, whatever its name sorts to.
     return sorted(out, key=lambda r: r.match is None)
 
 
+def _text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    parts = [
+        b.get("text", "") if isinstance(b, dict) else getattr(b, "text", "") for b in content or []
+    ]
+    return "\n".join(p for p in parts if p)
+
+
+def _question_index(messages: list[dict[str, Any]]) -> int:
+    """Index of the last user message with text; tool results alone are not a question."""
+    for i in range(len(messages) - 1, -1, -1):
+        m = messages[i]
+        if m.get("role") == "user" and _text(m.get("content")):
+            return i
+    return -1
+
+
 def last_user_text(messages: list[dict[str, Any]]) -> str:
-    for m in reversed(messages):
-        if m.get("role") != "user":
-            continue
-        content = m.get("content")
-        if isinstance(content, str):
-            return content
-        parts = [
-            b.get("text", "") if isinstance(b, dict) else getattr(b, "text", "")
-            for b in content or []
-        ]
-        return "\n".join(parts)
-    return ""
+    i = _question_index(messages)
+    return _text(messages[i].get("content")) if i >= 0 else ""
 
 
-def message(recording: Recording) -> SimpleNamespace:
-    text = recording.output if isinstance(recording.output, str) else json.dumps(recording.output)
+def _step(messages: list[dict[str, Any]]) -> int:
+    """How many model answers this turn already has: assistant messages after the question."""
+    i = _question_index(messages)
+    return sum(1 for m in messages[i + 1 :] if m.get("role") == "assistant")
+
+
+def _block(raw: dict[str, Any]) -> SimpleNamespace:
+    if raw["type"] == "tool_use":
+        return SimpleNamespace(type="tool_use", id=raw["id"], name=raw["name"], input=raw["input"])
+    return SimpleNamespace(type="text", text=raw["text"])
+
+
+def message(recording: Recording, step: int = 0) -> SimpleNamespace:
+    if recording.steps is not None:
+        if step >= len(recording.steps):
+            raise PermanentError(f"LLM_MODE=mock recording {recording.name} has no step {step + 1}")
+        raw = recording.steps[step]
+        stop_reason = raw.get("stop_reason", "end_turn")
+        content = [_block(b) for b in raw["content"]]
+    else:
+        out = recording.output
+        text = out if isinstance(out, str) else json.dumps(out)
+        stop_reason = recording.stop_reason
+        content = [SimpleNamespace(type="text", text=text)]
     return SimpleNamespace(
         id=f"mock_{recording.name}",
         model=MODEL,
-        stop_reason=recording.stop_reason,
+        stop_reason=stop_reason,
         stop_details=None,
         usage=SimpleNamespace(input_tokens=0, output_tokens=0, cache_read_input_tokens=0),
-        content=[SimpleNamespace(type="text", text=text)],
+        content=content,
     )
 
 
@@ -103,11 +140,13 @@ class MockAnthropic:
         self.beta = SimpleNamespace(messages=beta_messages)
 
     def answer(self, request: dict[str, Any]) -> SimpleNamespace:
-        self.calls.append(request)
-        text = last_user_text(request.get("messages", []))
+        # A copy: the caller keeps appending to its messages list for the next round.
+        self.calls.append(copy.deepcopy(request))
+        messages = request.get("messages", [])
+        text = last_user_text(messages)
         for r in self.recordings:
             if r.match is None or r.match in text:
-                return message(r)
+                return message(r, _step(messages))
         raise PermanentError(
             f"LLM_MODE=mock has no recorded {self.purpose} answer for this request "
             f"(add one under fixtures/llm/{self.purpose}/)"

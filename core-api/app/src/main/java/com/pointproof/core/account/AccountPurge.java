@@ -48,6 +48,10 @@ public class AccountPurge {
                 FOR UPDATE SKIP LOCKED""").param("c", cutoff).query(Due.class).list();
         for (Due user : due) {
             Map<String, Integer> rows = new LinkedHashMap<>();
+            rows.put("chat_message", delete("""
+                    DELETE FROM chat_message WHERE conversation_id IN
+                      (SELECT id FROM chat_conversation WHERE user_id = :id)""", user.id()));
+            rows.put("chat_conversation", delete("DELETE FROM chat_conversation WHERE user_id = :id", user.id()));
             rows.put("notification", delete("DELETE FROM notification WHERE user_id = :id", user.id()));
             rows.put("feedback", delete("DELETE FROM feedback WHERE user_id = :id", user.id()));
             rows.put("invite", jdbc.sql("DELETE FROM invite WHERE email = :e").param("e", user.email()).update());

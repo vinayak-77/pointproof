@@ -1,0 +1,18 @@
+{
+  "match": "annual fee",
+  "steps": [
+    {
+      "stop_reason": "tool_use",
+      "content": [
+        {"type": "tool_use", "id": "toolu_mock_fee_1", "name": "get_card_rules",
+         "input": {"card_slug": "demo-bank-gold"}}
+      ]
+    },
+    {
+      "stop_reason": "end_turn",
+      "content": [
+        {"type": "text", "text": "Demo Bank Gold's annual fee is ₹2,500, and the bank waives it when you spend ₹3,00,000 in a year [ref:demo-bank-gold/fees]."}
+      ]
+    }
+  ]
+}

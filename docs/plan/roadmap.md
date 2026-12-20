@@ -299,6 +299,7 @@ flowchart LR
 ## F6 Chat assistant
 
 **Why:** table stakes, but ours cites every number and cannot invent one.
+**Status:** Built 2026-12-20 with mocked model answers, in review. Chat at `/ask/chat`, answers sent after the check with status events while tools run (D2); terms search is full-text only (D3); 12 eval questions until real cards exist (D9). Decisions: [`docs/decisions/F6-chat-assistant.md`](../decisions/F6-chat-assistant.md). Explainer: [`docs/explainers/F6-chat-assistant.md`](../explainers/F6-chat-assistant.md).
 **Depends on:** R1 (F5's endpoints and categorisation). **Estimate:** 2 weeks.
 
 **Flow (user):** Ask tab → type a question ("₹40,000 on Amazon in the sale, which card?") → the answer streams in → every figure has a citation chip → tap one to see the clause → follow-up questions keep context.

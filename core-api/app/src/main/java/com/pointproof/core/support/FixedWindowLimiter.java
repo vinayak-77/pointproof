@@ -39,6 +39,13 @@ public class FixedWindowLimiter {
         }
     }
 
+    /** How many uses {@code subject} has made of {@code name} in the current window, without counting one. */
+    public long used(String name, String subject, Duration window) {
+        long slot = clock.instant().getEpochSecond() / window.toSeconds();
+        String value = redis.opsForValue().get("limit:" + name + ":" + hash(subject) + ":" + slot);
+        return value == null ? 0 : Long.parseLong(value);
+    }
+
     static String hash(String subject) {
         try {
             byte[] d = MessageDigest.getInstance("SHA-256").digest(subject.getBytes(StandardCharsets.UTF_8));

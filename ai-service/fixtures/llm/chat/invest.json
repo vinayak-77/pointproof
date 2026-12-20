@@ -1,0 +1,11 @@
+{
+  "match": "invest",
+  "steps": [
+    {
+      "stop_reason": "end_turn",
+      "content": [
+        {"type": "text", "text": "I can only help with credit card rewards, fees and terms. Ask me which card to use for a purchase."}
+      ]
+    }
+  ]
+}

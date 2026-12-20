@@ -1,0 +1,18 @@
+{
+  "match": "Starbucks",
+  "steps": [
+    {
+      "stop_reason": "tool_use",
+      "content": [
+        {"type": "tool_use", "id": "toolu_mock_starbucks_1", "name": "recommend_card",
+         "input": {"merchant": "Starbucks", "amount": 1500, "channel": "offline"}}
+      ]
+    },
+    {
+      "stop_reason": "end_turn",
+      "content": [
+        {"type": "text", "text": "Use Demo Bank Gold: it earns ₹80.00 here, as 400 Reward Points at ₹0.20 each [ref:demo-bank-gold/dining-10x] [ref:demo-bank-gold/statement-credit]. Your Demo Cashback would earn ₹15.00."}
+      ]
+    }
+  ]
+}

@@ -17,6 +17,10 @@ spring:
     password: ${POSTGRES_PASSWORD}
   jpa:
     open-in-view: false
+  mvc:
+    async:
+      # F6: a streamed chat turn may take up to a minute (four tool rounds plus one regeneration).
+      request-timeout: 90s
   servlet:
     multipart:
       # F7: statements are PDFs up to 10 MB.
@@ -40,6 +44,11 @@ pointproof:
     # GOOGLE_CLIENT_ID turns "Sign in with Google" on; blank keeps it off (email codes only).
     jwt-secret: ${JWT_SECRET:}
     google-client-id: ${GOOGLE_CLIENT_ID:}
+  chat:
+    # F6: the AI service that answers chat turns, and the monthly model-spend cap (same value the AI service stops at).
+    ai-service-url: ${AI_SERVICE_URL:http://localhost:8000}
+    monthly-cap-usd: ${LLM_MONTHLY_CAP_USD:10}
+    daily-quota: ${CHAT_DAILY_QUOTA:30}
   beta:
     # R1: INVITE_ONLY=true on the beta server limits sign-in to addresses added at /admin/invites.
     invite-only: ${INVITE_ONLY:false}

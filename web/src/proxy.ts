@@ -105,6 +105,7 @@ export const config = {
     "/wallet",
     "/wallet/:path*",
     "/ask",
+    "/ask/:path*",
     "/statements",
     "/statements/:path*",
     "/advisor",

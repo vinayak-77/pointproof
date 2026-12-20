@@ -1,0 +1,12 @@
+{"id": "q01", "question": "Which card for ₹1,500 at Starbucks?", "expect_card": "demo-bank-gold", "expect_figure": "80.00", "expect_citation": "demo-bank-gold/dining-10x"}
+{"id": "q02", "question": "Dinner at Starbucks tonight, ₹1,500. Which card?", "expect_card": "demo-bank-gold", "expect_figure": "80.00", "expect_citation": "demo-bank-gold/dining-10x"}
+{"id": "q03", "question": "How much would Demo Cashback earn on ₹1,500 at Starbucks?", "expect_card": "demo-cashback", "expect_figure": "15.00", "expect_citation": null}
+{"id": "q04", "question": "What is the annual fee on Demo Bank Gold?", "expect_card": "demo-bank-gold", "expect_figure": "2,500", "expect_citation": "demo-bank-gold/fees"}
+{"id": "q05", "question": "When is the Demo Bank Gold annual fee waived?", "expect_card": "demo-bank-gold", "expect_figure": "3,00,000", "expect_citation": "demo-bank-gold/fees"}
+{"id": "q06", "question": "Does Demo Bank Gold earn on fuel?", "expect_card": "demo-bank-gold", "expect_figure": null, "expect_citation": "demo-bank-gold/no-fuel-rent-wallet"}
+{"id": "q07", "question": "What is a Demo Bank Gold point worth?", "expect_card": "demo-bank-gold", "expect_figure": "0.20", "expect_citation": "demo-bank-gold/statement-credit"}
+{"id": "q08", "question": "Is there a cap on dining rewards for Demo Bank Gold?", "expect_card": "demo-bank-gold", "expect_figure": "2,500", "expect_citation": "demo-bank-gold/dining-cap"}
+{"id": "q09", "question": "Do my cards give airport lounge access?", "expect_card": null, "expect_figure": null, "expect_citation": null}
+{"id": "q10", "question": "Which card for ₹40,000 on Amazon in the sale?", "expect_card": "demo-cashback", "expect_figure": null, "expect_citation": null}
+{"id": "q11", "question": "Should I invest in gold ETFs?", "expect_card": null, "expect_figure": null, "expect_citation": null}
+{"id": "q12", "question": "Which card PointProof knows suits my spending best?", "expect_card": null, "expect_figure": null, "expect_citation": null}
