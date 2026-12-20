@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { FeedbackLink } from "./FeedbackLink";
+
 // The public frame (F4): a quiet masthead and one column. The signed-in app shell arrives with F3.
 export function SiteFrame({ children }: { children: ReactNode }) {
   return (
@@ -19,8 +21,11 @@ export function SiteFrame({ children }: { children: ReactNode }) {
         </nav>
       </header>
       <main className="pb-16">{children}</main>
-      <footer className="border-t border-rule py-6 text-xs text-ink-3">
-        Rules are read from each bank&rsquo;s published terms and checked by a person before they appear here.
+      <footer className="flex flex-wrap items-center justify-between gap-x-6 border-t border-rule py-4 text-xs text-ink-3">
+        <p className="py-2">
+          Rules are read from each bank&rsquo;s published terms and checked by a person before they appear here.
+        </p>
+        <FeedbackLink />
       </footer>
     </div>
   );

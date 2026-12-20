@@ -456,3 +456,19 @@ export type TermsHistory = {
   issuer: string;
   versions: TermsVersion[];
 };
+
+// Beta guard rails (R1).
+export type FeedbackItem = {
+  id: number;
+  user_id: number | null;
+  user_email: string | null;
+  page: string;
+  message: string;
+  status: "open" | "closed";
+  closed_by: string | null;
+  created_at: string;
+};
+
+export type Invite = { email: string; invited_by: string; note: string | null; created_at: string };
+
+export type InviteList = { invite_only: boolean; invites: Invite[] };

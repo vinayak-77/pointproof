@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     llm_statement_budget_usd: Decimal = Decimal("1")
     # F9: all-time cap for labelling changed passages of card terms (LLM_MODE=live only).
     llm_change_budget_usd: Decimal = Decimal("1")
+    # R1: stop for ALL model calls in a UTC month (live mode only), on top of the caps above.
+    llm_monthly_cap_usd: Decimal = Decimal("10")
     anthropic_api_key: str = ""
     # "mock" (default) answers every model call from recorded files and costs nothing;
     # "live" calls the Claude API and needs ANTHROPIC_API_KEY.

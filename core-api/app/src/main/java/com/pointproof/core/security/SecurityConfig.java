@@ -33,6 +33,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/v1/cards/**").permitAll()
                         .requestMatchers("/api/v1/auth/**").hasRole("WEB")
+                        .requestMatchers("/api/v1/feedback").hasRole("WEB")
                         .requestMatchers("/api/v1/me", "/api/v1/me/**").hasRole("USER")
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")

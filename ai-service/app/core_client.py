@@ -80,6 +80,10 @@ class CoreClient:
         body = await self._call("GET", "/internal/llm-calls/total", params={"purpose": purpose})
         return Decimal(body["cost_usd_micros"]) / Decimal(1_000_000)
 
+    async def llm_month_usd(self) -> Decimal:
+        body = await self._call("GET", "/internal/llm-calls/month")
+        return Decimal(body["cost_usd_micros"]) / Decimal(1_000_000)
+
     async def post_rule_draft(self, body: dict[str, Any]) -> dict[str, Any]:
         return await self._call("POST", "/internal/rule-drafts", json=body)
 

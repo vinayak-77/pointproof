@@ -55,4 +55,17 @@ public class LlmCallController {
                 FROM llm_call WHERE purpose = :purpose""")
                 .param("purpose", purpose).query(Total.class).single();
     }
+
+    public record Month(String month, long costUsdMicros, long calls) {
+    }
+
+    /** R1-S2: every purpose's spend this calendar month (UTC, as the API bills), for the AI service's monthly stop. */
+    @GetMapping("/month")
+    public Month month() {
+        return jdbc.sql("""
+                SELECT to_char(date_trunc('month', now() AT TIME ZONE 'UTC'), 'YYYY-MM') AS month,
+                       coalesce(sum(cost_usd_micros), 0) AS cost_usd_micros, count(*) AS calls
+                FROM llm_call WHERE created_at >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'""")
+                .query(Month.class).single();
+    }
 }

@@ -277,6 +277,7 @@ flowchart LR
 ## R1 Private beta release (week 6)
 
 **Why:** real feedback from 10 to 20 invited testers before the remaining features are built.
+**Status:** S2 and S3 built 2026-12-20, in review ([decisions](../decisions/R1-beta-guard-rails.md), [explainer](../explainers/R1-beta-guard-rails.md)). Month total summed from `llm_call`, not a Redis counter (D3). S1 deploy and the uptime check wait for a server and domain.
 **Depends on:** F4, F5 and 15 published cards.
 
 **R1-S1 Deploy.** As the developer I want one VM running everything so that testers can use it.

@@ -1,5 +1,6 @@
 package com.pointproof.core.account;
 
+import com.pointproof.core.beta.Invites;
 import com.pointproof.core.support.ApiException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -20,9 +21,11 @@ public class AccountService {
     private final RefreshTokens refresh;
     private final ObjectProvider<GoogleIdTokens> google;
     private final AuthProperties properties;
+    private final Invites invites;
 
     public AccountService(UserRepository users, EmailCodes codes, AccessTokens access, RefreshTokens refresh,
-            ObjectProvider<GoogleIdTokens> google, AuthProperties properties) {
+            ObjectProvider<GoogleIdTokens> google, AuthProperties properties, Invites invites) {
+        this.invites = invites;
         this.users = users;
         this.codes = codes;
         this.access = access;
@@ -33,12 +36,14 @@ public class AccountService {
 
     public void startEmail(String email, String client) {
         String normalised = EmailCodes.normalise(email);
+        invites.check(normalised); // R1: before a code is sent, so no email goes to an address not invited
         refuseIfDeleting(normalised);
         codes.start(normalised, client);
     }
 
     public Session verifyEmail(String email, String code) {
         String normalised = EmailCodes.normalise(email);
+        invites.check(normalised);
         refuseIfDeleting(normalised);
         codes.verify(normalised, code);
         return startSession(users.signIn(normalised));
@@ -51,6 +56,7 @@ public class AccountService {
         }
         String email = verifier.verifiedEmail(idToken == null ? "" : idToken)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Google sign-in failed", List.of()));
+        invites.check(email);
         refuseIfDeleting(email);
         return startSession(users.signIn(email));
     }
@@ -60,6 +66,10 @@ public class AccountService {
         RefreshTokens.Rotated rotated = refresh.rotate(token);
         AppUser user = users.find(rotated.userId()).filter(AppUser::active)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "sign in again", List.of()));
+        if (invites.inviteOnly() && !invites.invited(user.email())) {
+            refresh.revokeAll(user.id()); // the invite was removed: this session ends now
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "sign in again", List.of());
+        }
         return session(user, rotated.next());
     }
 

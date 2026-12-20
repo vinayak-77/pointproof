@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import { FeedbackLink } from "./FeedbackLink";
+
 // The signed-in app frame (F3-S2): a top bar on wide screens, a bottom bar on phones (thumb reach at the counter).
 // The current-page marking reads the URL, so it sits in <Suspense>: routes with a dynamic segment
 // (/notifications/[id]) can then be prerendered with the links unmarked, and the marks stream in (F8 challenge C1).
@@ -32,6 +34,9 @@ export function AppShell({ children, unread }: { children: ReactNode; unread?: R
         </Link>
       </header>
       <main>{children}</main>
+      <footer className="mt-12 border-t border-rule py-2 text-xs">
+        <FeedbackLink />
+      </footer>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 border-t border-rule bg-paper sm:hidden">
         <ul className="mx-auto grid max-w-3xl grid-cols-5">
           <Nav variant="bottom" unread={unread} />

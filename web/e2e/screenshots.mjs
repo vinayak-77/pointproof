@@ -9,6 +9,7 @@
 //   node e2e/screenshots.mjs ../docs/screenshots/f12 f12
 //   node e2e/screenshots.mjs ../docs/screenshots/f7 f7
 //   node e2e/screenshots.mjs ../docs/screenshots/f9 f9
+//   node e2e/screenshots.mjs ../docs/screenshots/r1 r1
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
@@ -53,7 +54,15 @@ const f9 = [
   { name: "history-unverified", path: "/cards/demo-bank-classic/changes", wait: "No version of this card" },
   { name: "card-history-link", path: "/cards/demo-bank-gold", wait: "Terms history" },
 ];
-const pages = set === "f9" ? f9 : set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" || set === "f11" || set === "f12" || set === "f7" ? [] : f2;
+// R1: feedback page and its states, the admin feedback and invite lists.
+const r1 = [
+  { name: "feedback", path: "/feedback?from=%2Fcards%2Fdemo-bank-gold", wait: "About the page" },
+  { name: "feedback-empty-error", path: "/feedback", click: /^Send feedback$/, wait: "Write a few words first." },
+  { name: "card-footer", path: "/cards/demo-bank-gold", wait: "Send feedback" },
+  { name: "admin-feedback", path: "/admin/feedback", wait: "Open feedback" },
+  { name: "admin-invites", path: "/admin/invites", wait: "Invite someone" },
+];
+const pages = set === "r1" ? r1 : set === "f9" ? f9 : set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" || set === "f11" || set === "f12" || set === "f7" ? [] : f2;
 const MOCK = process.env.MOCK_URL ?? "http://localhost:4010";
 
 async function signIn(page, email) {
@@ -266,7 +275,7 @@ for (const scheme of ["light", "dark"]) {
       await signIn(page, `screens-${scheme}-${width}@example.com`);
       await f12Screens(page, `${width}-${scheme}`);
     }
-    if (set === "f9") await page.request.get(`${MOCK}/__reset`);
+    if (set === "f9" || set === "r1") await page.request.get(`${MOCK}/__reset`);
     if (set === "f3") {
       await page.request.get(`${MOCK}/__reset`);
       await signIn(page, `screens-${scheme}-${width}@example.com`);

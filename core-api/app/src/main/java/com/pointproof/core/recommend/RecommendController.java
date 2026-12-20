@@ -1,5 +1,6 @@
 package com.pointproof.core.recommend;
 
+import com.pointproof.core.beta.UserLimits;
 import com.pointproof.core.recommend.RecommendService.Ask;
 import com.pointproof.core.recommend.RecommendService.Recommendation;
 import com.pointproof.core.recommend.SpendService.NewSpend;
@@ -21,8 +22,10 @@ public class RecommendController {
 
     private final RecommendService recommend;
     private final SpendService spends;
+    private final UserLimits limits;
 
-    public RecommendController(RecommendService recommend, SpendService spends) {
+    public RecommendController(RecommendService recommend, SpendService spends, UserLimits limits) {
+        this.limits = limits;
         this.recommend = recommend;
         this.spends = spends;
     }
@@ -30,7 +33,9 @@ public class RecommendController {
     /** A question, not a change: POST only because the purchase is a body. Nothing is stored. */
     @PostMapping("/api/v1/me/recommend")
     public Recommendation recommend(@RequestBody Ask body) {
-        return recommend.recommend(CurrentUser.id(), body);
+        long user = CurrentUser.id();
+        limits.recommend(user);
+        return recommend.recommend(user, body);
     }
 
     @GetMapping("/api/v1/me/spends")

@@ -83,7 +83,9 @@ async def demo_bank_labels() -> dict[str, Any]:
     labelled, model = await classifier.label(diff(old, new), job_id=0)
     right = 0
     for e in DEMO_EXPECT:
-        if any(e["marker"] in _texts(lb.passage) and lb.change_type == e["type"] for lb in labelled):
+        if any(
+            e["marker"] in _texts(lb.passage) and lb.change_type == e["type"] for lb in labelled
+        ):
             right += 1
     case.update({"labels_right": right, "labels_expected": len(DEMO_EXPECT), "label_model": model})
     return case

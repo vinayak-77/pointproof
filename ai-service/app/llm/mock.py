@@ -120,12 +120,18 @@ class MockAnthropic:
         return _Stream(self.answer(request))
 
 
-def client_for(settings: Any, purpose: str) -> Any:
-    """The client every LLM feature should use: the mock unless LLM_MODE=live and a key is set."""
+def client_for(settings: Any, purpose: str, cap: Any = None) -> Any:
+    """The client every LLM feature should use: the mock unless LLM_MODE=live and a key is set.
+    In live mode a MonthlyCap (app/llm/cap.py), when given, is checked before every call."""
     if settings.llm_mode == "live":
         if not settings.anthropic_api_key:
             raise PermanentError("LLM_MODE=live needs ANTHROPIC_API_KEY")
         import anthropic
 
-        return anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key, max_retries=2)
+        client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key, max_retries=2)
+        if cap is not None:
+            from app.llm.cap import CappedClient
+
+            return CappedClient(client, cap)
+        return client
     return MockAnthropic(purpose)
