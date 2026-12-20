@@ -161,6 +161,16 @@ export function WalletItem({
           </div>
         ) : null}
         <Targets card={card} targets={targets} />
+        {card.card.published_version ? (
+          <p className="mt-4">
+            <Link
+              href={`/wallet/${card.id}/verdict`}
+              className="inline-flex min-h-11 items-center text-sm text-ink-2 underline-offset-4 hover:text-ink hover:underline"
+            >
+              Keep, downgrade or cancel this card?
+            </Link>
+          </p>
+        ) : null}
         <PointsLots card={card} lots={lots} />
       </div>
     </li>

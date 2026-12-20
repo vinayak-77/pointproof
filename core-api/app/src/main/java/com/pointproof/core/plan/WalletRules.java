@@ -62,6 +62,30 @@ public class WalletRules {
         return new Wallet(cards, unvalued);
     }
 
+    /**
+     * Every card with a published rule set, as if newly opened (no statement day or anniversary), for comparing
+     * cards the user does not hold (F12). Cards whose rules cannot be read are left out.
+     */
+    public List<LoadedCard> catalogue() {
+        record Card(long id, String slug, String name, String issuer) {
+        }
+        List<Card> rows = jdbc.sql("""
+                SELECT c.id, c.slug, c.name, c.issuer FROM card c
+                WHERE EXISTS (SELECT 1 FROM rule_set r WHERE r.card_id = c.id AND r.status = 'published')
+                ORDER BY c.name, c.id""").query(Card.class).list();
+        List<LoadedCard> out = new ArrayList<>();
+        for (Card c : rows) {
+            var published = ruleSets.findPublished(c.id());
+            try {
+                out.add(new LoadedCard(0, c.id(), c.slug(), c.name(), c.issuer(), null, null, null, null, null,
+                        published.get().id(), published.get().version(), parser.parse(published.get().rules())));
+            } catch (InvalidRuleSetException | IllegalArgumentException | java.util.NoSuchElementException e) {
+                log.warn("card {} left out of the catalogue comparison: {}", c.slug(), e.getMessage());
+            }
+        }
+        return out;
+    }
+
     /** Ids of users (not deleted) who hold at least one wallet card, for the daily jobs. */
     public List<Long> usersWithCards() {
         return jdbc.sql("""

@@ -287,3 +287,74 @@ export type CardTargets = {
   targets: Target[];
   message: string | null;
 };
+
+/** F12: monthly rupees per questionnaire category. */
+export type Questionnaire = {
+  dining: number;
+  groceries: number;
+  online_shopping: number;
+  travel: number;
+  fuel: number;
+  other: number;
+};
+
+export type ProfileLine = { category: string; channel: string; monthly: number; yearly: number };
+
+/** F12: yearly spending by category, from the questionnaire or from recorded spends scaled to a year. */
+export type SpendProfile = {
+  source: "questionnaire" | "spends" | "none";
+  months_covered: number;
+  lines: ProfileLine[];
+  yearly_total: number;
+  questionnaire: Questionnaire | null;
+};
+
+export type CardRef = { slug: string; name: string; issuer: string };
+
+/** F12: one card's net yearly value for the profile. gain_over_best_held is null when no wallet card is valued. */
+export type AdvisorOption = {
+  rank: number;
+  card: CardRef;
+  held: boolean;
+  rewards: number;
+  annual_fee: number;
+  fee_waived: boolean;
+  net: number;
+  gain_over_best_held: number | null;
+};
+
+export type Advice = {
+  profile: SpendProfile;
+  cards: AdvisorOption[];
+  best_held: string | null;
+  best_held_net: number | null;
+  summary: string | null;
+  notes: string[];
+  message: string | null;
+};
+
+export type VerdictChoice = {
+  kind: "keep" | "downgrade" | "cancel";
+  card: CardRef | null;
+  rewards: number;
+  fee: number;
+  fee_waived: boolean;
+  net: number;
+  detail: string;
+};
+
+/** F12: keep, downgrade or cancel a wallet card. Choices are null when there is no spending profile yet. */
+export type Verdict = {
+  wallet_card_id: number;
+  card: CardRef;
+  verdict: "keep" | "downgrade" | "cancel" | null;
+  keep: VerdictChoice | null;
+  downgrade: VerdictChoice | null;
+  cancel: VerdictChoice | null;
+  share: Record<string, number>;
+  reason: string | null;
+  sources: { rule_key: string; quote: string; url: string; fetched_at: string }[];
+  anniversary: string | null;
+  disclaimer: string;
+  message: string | null;
+};

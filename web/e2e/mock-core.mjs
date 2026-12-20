@@ -113,10 +113,12 @@ let nextId = 1;
 let spends = []; // {id, userId, wallet_card_id, ...}
 let inbox = []; // {id, userId, type, title, body, link, created_at, read_at}
 let lots = []; // {id, userId, wallet_card_id, points, expires_on} (F10)
+let profiles = new Map(); // userId -> questionnaire (F12)
 
 function resetAccounts() {
   spends = [];
   lots = [];
+  profiles = new Map();
   inbox = [];
   users = new Map(); codes = new Map(); refreshTokens = new Map(); wallets = new Map();
   accessTtl = 900; refreshCount = 0; nextId = 1;
@@ -279,6 +281,29 @@ async function meApi(req, res, path) {
   // progress (₹1,00,000 recorded) and its card-year targets wait for the anniversary, like the real answer.
   if (path === "/api/v1/me/targets" && req.method === "GET") {
     return send(res, 200, wallet.map((w) => targetsFor(w)));
+  }
+  // F12: profile, advisor and verdict. Core replays a projected year through the engine; the mock answers with
+  // the figures the core-api tests check by hand (₹20,000 a month, Gold held).
+  if (path === "/api/v1/me/profile" && req.method === "GET") return send(res, 200, profileFor(user));
+  if (path === "/api/v1/me/profile" && req.method === "PUT") {
+    const body = await readBody(req);
+    const problems = QUESTIONS.filter((f) => body[f] != null && !(typeof body[f] === "number" && body[f] >= 0 && body[f] <= 10000000))
+      .map((f) => `${f}: rupees a month, from 0 to 1,00,00,000`);
+    if (problems.length) return send(res, 400, { error: "this spending is not valid", details: problems });
+    profiles.set(user.id, Object.fromEntries(QUESTIONS.map((f) => [f, body[f] ?? 0])));
+    return send(res, 200, profileFor(user));
+  }
+  if (path === "/api/v1/me/profile" && req.method === "DELETE") {
+    profiles.delete(user.id);
+    return send(res, 200, profileFor(user));
+  }
+  if (path === "/api/v1/me/advisor" && req.method === "GET") return send(res, 200, adviceFor(user, wallet));
+  const vm = path.match(/^\/api\/v1\/me\/wallet\/(\d+)\/verdict$/);
+  if (vm && req.method === "GET") {
+    const w = wallet.find((x) => x.id === Number(vm[1]));
+    if (!w) return send(res, 404, { error: "wallet card not found", details: [] });
+    if (!w.card.published_version) return send(res, 400, { error: "this card's rules are not verified yet", details: [] });
+    return send(res, 200, verdictFor(user, w, wallet));
   }
   const m = path.match(/^\/api\/v1\/me\/wallet\/(\d+)$/);
   if (m) {
@@ -541,4 +566,77 @@ function targetsFor(w) {
       threshold: 300000, spent: null, remaining: null, percent: 0, reached: false, period_start: null, deadline: null,
       days_left: null, reward: "the next annual fee of ₹2,500 waived", reward_value: 2500, worth: null, blocked };
   return { wallet_card_id: w.id, card, nickname: w.nickname, targets: [annual, quarter, waiver], message: null };
+}
+
+// F12 mock answers.
+const QUESTIONS = ["dining", "groceries", "online_shopping", "travel", "fuel", "other"];
+const ONLINE = new Set(["online_shopping", "travel"]);
+
+function profileFor(user) {
+  const q = profiles.get(user.id);
+  let lines;
+  let source;
+  if (q) {
+    source = "questionnaire";
+    lines = QUESTIONS.filter((f) => q[f] > 0).map((f) => ({ category: f, channel: ONLINE.has(f) ? "online" : "offline", monthly: q[f], yearly: q[f] * 12 }));
+  } else {
+    source = "spends";
+    const by = new Map();
+    for (const s of spends.filter((x) => x.userId === user.id)) by.set(s.category, (by.get(s.category) ?? 0) + s.amount);
+    lines = [...by].map(([category, amount]) => ({ category, channel: "offline", monthly: amount, yearly: amount * 12 }));
+  }
+  lines.sort((a, b) => b.yearly - a.yearly || a.category.localeCompare(b.category));
+  if (lines.length === 0) source = "none";
+  return { source, months_covered: source === "spends" ? 1 : 0, lines, yearly_total: lines.reduce((t, l) => t + l.yearly, 0),
+    questionnaire: q ?? null };
+}
+
+const NOTES = ["Joining fees, welcome offers and first-year benefits are not counted.",
+  "Points are valued at each card's cash-like redemption.",
+  "This is information from the banks' published terms, not financial advice."];
+
+function adviceFor(user, wallet) {
+  const profile = profileFor(user);
+  if (profile.lines.length === 0) {
+    return { profile, cards: [], best_held: null, best_held_net: null, summary: null, notes: NOTES,
+      message: "Record a few spends or fill in the questionnaire to compare cards." };
+  }
+  const held = new Set(wallet.map((w) => w.card.slug));
+  const ref = (slug, name) => ({ slug, name, issuer: "Demo Bank" });
+  const rows = [
+    { card: ref("demo-cashback", "Demo Cashback"), rewards: 2400, annual_fee: 999, fee_waived: true, net: 2400 },
+    { card: ref("demo-percent-back", "Demo Percent Back"), rewards: 2400, annual_fee: 999, fee_waived: true, net: 2400 },
+    { card: ref("demo-bank-gold", "Demo Bank Gold"), rewards: 1276.8, annual_fee: 2500, fee_waived: false, net: -1223.2 },
+  ];
+  const best = rows.find((r) => held.has(r.card.slug)) ?? null;
+  const cards = rows.map((r, i) => ({ rank: i + 1, ...r, held: held.has(r.card.slug),
+    gain_over_best_held: best ? Number((r.net - best.net).toFixed(2)) : null }));
+  const top = cards[0];
+  const summary = !best ? "Demo Cashback is worth the most for your spending: ₹2,400.00 a year after fees."
+    : top.held ? "You already hold the best card for your spending: Demo Cashback, worth ₹2,400.00 a year after fees."
+    : "Demo Cashback is worth ₹2,400.00 a year after fees, ₹3,623.20 more than Demo Bank Gold, your best card now.";
+  return { profile, cards, best_held: best?.card.name ?? null, best_held_net: best?.net ?? null, summary, notes: NOTES, message: null };
+}
+
+const DISCLAIMER = "This is information from the banks' published terms and your spending, not financial advice.";
+
+function verdictFor(user, w, wallet) {
+  const card = { slug: w.card.slug, name: w.card.name, issuer: w.card.issuer };
+  // Mock "now" is 15 Dec 2026, so the next anniversary (the 1st of its month) is always in 2027.
+  const anniversary = w.anniversary_month ? `2027-${String(w.anniversary_month).padStart(2, "0")}-01` : null;
+  if (profileFor(user).lines.length === 0) {
+    return { wallet_card_id: w.id, card, verdict: null, keep: null, downgrade: null, cancel: null, share: {}, reason: null,
+      sources: [], anniversary, disclaimer: DISCLAIMER, message: "Record a few spends or fill in the questionnaire to see a verdict." };
+  }
+  const other = wallet.find((x) => x.id !== w.id && x.card.published_version);
+  const keep = { kind: "keep", card, rewards: 6384, fee: 2500, fee_waived: false, net: 3884, detail: "On dining, ₹2,40,000 a year." };
+  const downgrade = { kind: "downgrade", card: { slug: "demo-percent-back", name: "Demo Percent Back", issuer: "Demo Bank" },
+    rewards: 14400, fee: 0, fee_waived: true, net: 14400, detail: "The same spending on Demo Percent Back." };
+  const cancel = other
+    ? { kind: "cancel", card: null, rewards: 2400, fee: 0, fee_waived: false, net: 2400, detail: `This spending moves to ${other.card.name}.` }
+    : { kind: "cancel", card: null, rewards: 0, fee: 0, fee_waived: false, net: 0,
+      detail: "You hold no other card with verified rules, so this spending would earn nothing." };
+  return { wallet_card_id: w.id, card, verdict: "downgrade", keep, downgrade, cancel, share: { dining: 240000 },
+    reason: "Downgrade to Demo Percent Back: worth ₹14,400.00 a year on the same spending, ₹10,516.00 more than keeping it.",
+    sources: publicRules.sources.filter((s) => ["base", "fees"].includes(s.rule_key)), anniversary, disclaimer: DISCLAIMER, message: null };
 }

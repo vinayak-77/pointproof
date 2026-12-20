@@ -63,9 +63,14 @@ async function Wallet() {
           </p>
           <p className="mt-1 text-2xl font-medium tracking-tight text-ink tabular-nums sm:text-3xl">{formatNumber(cards.length)}</p>
         </div>
-        <Link href="/wallet/add" className={button.secondary}>
-          Add a card
-        </Link>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Link href="/advisor" className={button.quiet}>
+            Compare cards
+          </Link>
+          <Link href="/wallet/add" className={button.secondary}>
+            Add a card
+          </Link>
+        </div>
       </section>
       <ul className="space-y-8">
         {cards.map((c) => (
