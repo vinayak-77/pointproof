@@ -11,6 +11,8 @@ class ObjectStore(Protocol):
 
     async def exists(self, key: str) -> bool: ...
 
+    async def delete(self, key: str) -> None: ...
+
 
 class MemoryObjectStore:
     """In-memory store for tests."""
@@ -28,6 +30,9 @@ class MemoryObjectStore:
 
     async def exists(self, key: str) -> bool:
         return key in self.objects
+
+    async def delete(self, key: str) -> None:
+        self.objects.pop(key, None)
 
 
 class S3ObjectStore:
@@ -79,3 +84,7 @@ class S3ObjectStore:
                 raise
 
         return await asyncio.to_thread(head)
+
+    async def delete(self, key: str) -> None:
+        """Deleting a key that is not there is not an error (S3 semantics)."""
+        await asyncio.to_thread(self._s3.delete_object, Bucket=self._bucket, Key=key)

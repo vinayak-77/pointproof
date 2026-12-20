@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 
 Handler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 
-STREAMS = ("jobs:terms.fetch", "jobs:terms.extract")
+STREAMS = ("jobs:terms.fetch", "jobs:terms.extract", "jobs:statement.parse")
 
 
 class Consumer:

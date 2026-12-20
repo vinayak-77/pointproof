@@ -75,3 +75,17 @@ class CoreClient:
 
     async def post_rule_draft(self, body: dict[str, Any]) -> dict[str, Any]:
         return await self._call("POST", "/internal/rule-drafts", json=body)
+
+    # Statements (F7)
+    async def post_statement_parsed(
+        self, statement_id: int, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        return await self._call("POST", f"/internal/statements/{statement_id}/parsed", json=body)
+
+    async def statement_failed(self, statement_id: int, message: str) -> None:
+        await self._call(
+            "POST", f"/internal/statements/{statement_id}/failed", json={"message": message}
+        )
+
+    async def statement_file_deleted(self, statement_id: int) -> None:
+        await self._call("POST", f"/internal/statements/{statement_id}/file-deleted")

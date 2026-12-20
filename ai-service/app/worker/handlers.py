@@ -4,6 +4,6 @@ from app.worker.consumer import Handler
 
 
 def build_handlers(**handlers: Handler) -> dict[str, Handler]:
-    """Maps job types to handlers: build_handlers(fetch=..., extract=...)."""
-    names = {"fetch": "terms.fetch", "extract": "terms.extract"}
+    """Maps job types to handlers: build_handlers(fetch=..., extract=..., statement=...)."""
+    names = {"fetch": "terms.fetch", "extract": "terms.extract", "statement": "statement.parse"}
     return {names[k]: v for k, v in handlers.items()}

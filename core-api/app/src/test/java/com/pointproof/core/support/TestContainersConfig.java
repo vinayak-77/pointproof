@@ -25,4 +25,10 @@ public class TestContainersConfig {
     GenericContainer<?> redis() {
         return new GenericContainer<>(DockerImageName.parse("redis:7-alpine")).withExposedPorts(6379);
     }
+
+    @Bean
+    @org.springframework.context.annotation.Primary
+    MemoryStatementStore memoryStatementStore() {
+        return new MemoryStatementStore();
+    }
 }
