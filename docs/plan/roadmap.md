@@ -328,6 +328,7 @@ flowchart LR
 
 ## F7 Statements and missed rewards
 
+**Status:** Built 2026-12-20, in review. Only the fictional Demo Bank layout has a parser until real redacted samples exist; other layouts go to the model fallback, which is mocked ($0). Decisions: [`docs/decisions/F7-statements.md`](../decisions/F7-statements.md). Explainer: [`docs/explainers/F7-statements.md`](../explainers/F7-statements.md).
 **Why:** shows what the user actually lost, in rupees, from their own data, without inbox access.
 **Depends on:** F5. **Estimate:** 2 weeks.
 
