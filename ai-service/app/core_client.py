@@ -66,6 +66,13 @@ class CoreClient:
             "PUT", f"/internal/source-documents/{document_id}/text", json={"text": text}
         )
 
+    async def document_text(self, document_id: int) -> str:
+        body = await self._call("GET", f"/internal/source-documents/{document_id}/text")
+        return str(body["text"])
+
+    async def post_term_changes(self, body: dict[str, Any]) -> dict[str, Any]:
+        return await self._call("POST", "/internal/term-changes", json=body)
+
     async def post_llm_call(self, body: dict[str, Any]) -> None:
         await self._call("POST", "/internal/llm-calls", json=body)
 

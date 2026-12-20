@@ -19,12 +19,12 @@ export const input =
 
 export const label = "block text-sm text-ink-2";
 
-export function AdminFrame({ children, current }: { children: ReactNode; current?: "cards" | "jobs" | "reports" }) {
+export function AdminFrame({ children, current }: { children: ReactNode; current?: "cards" | "jobs" | "reports" | "changes" }) {
   const nav = (href: string, text: string, active: boolean) => (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex min-h-11 items-center text-sm ${active ? "text-ink" : "text-ink-3 hover:text-ink"}`}
+      className={`inline-flex min-h-11 items-center text-sm whitespace-nowrap ${active ? "text-ink" : "text-ink-3 hover:text-ink"}`}
     >
       {text}
     </Link>
@@ -35,8 +35,9 @@ export function AdminFrame({ children, current }: { children: ReactNode; current
         <Link href="/admin" className="inline-flex min-h-11 items-center font-serif text-lg text-ink">
           PointProof <span className="ml-2 font-sans text-sm text-ink-3">card knowledge</span>
         </Link>
-        <nav className="flex gap-6" aria-label="Admin">
+        <nav className="flex flex-wrap gap-x-5" aria-label="Admin">
           {nav("/admin", "Review", current === "cards")}
+          {nav("/admin/changes", "Changes", current === "changes")}
           {nav("/admin/reports", "Reports", current === "reports")}
           {nav("/admin/jobs", "Failed jobs", current === "jobs")}
           {nav("/admin/cards/new", "Add a card", false)}

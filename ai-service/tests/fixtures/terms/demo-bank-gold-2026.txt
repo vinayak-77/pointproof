@@ -1,0 +1,26 @@
+## Demo Bank Gold Credit Card
+
+The Demo Bank Gold Credit Card is a fictional card used to test PointProof. It earns Reward Points on everyday spends.
+
+## Rewards
+
+Earn 4 Reward Points per ₹150 spent on all retail purchases.
+
+Earn 10X Reward Points on dining, capped at 2,500 bonus Reward Points per statement cycle.
+
+No Reward Points are earned on fuel, rent or wallet loads.
+
+## Redeeming Reward Points
+
+Redeem Reward Points against your statement balance at ₹0.20 per Reward Point.
+
+## Fees and charges
+
+| Fee | Amount |
+|---|---|
+| Joining fee | ₹2,500 |
+| Annual fee | ₹2,500, waived on spends of ₹3,00,000 in a year |
+
+## Contact
+
+Call 1800-000-000 any time.

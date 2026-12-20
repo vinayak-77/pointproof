@@ -8,6 +8,11 @@ statement:
   model: claude-haiku-5-5
   effort: low
   max_tokens: 16000
+# F9: labels each changed passage of a card's terms (earn rate, cap, fee...). Cheapest capable model.
+change:
+  model: claude-haiku-5-5
+  effort: low
+  max_tokens: 4000
 prices_usd_per_million: # checked 2026-12-13
   claude-opus-5-5: { input: 4.00, output: 20.00, cache_read: 0.20 }
   claude-sonnet-5-5: { input: 2.00, output: 10.00, cache_read: 0.10 }

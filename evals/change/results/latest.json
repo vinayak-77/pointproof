@@ -1,0 +1,129 @@
+{
+  "cases": 13,
+  "expected_changes": 14,
+  "caught": 14,
+  "wrongly_cosmetic": 0,
+  "false_alarms": 0,
+  "rows": [
+    {
+      "id": "earn-rate-cut",
+      "expected": 1,
+      "caught": 1,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 1
+    },
+    {
+      "id": "cap-cut",
+      "expected": 1,
+      "caught": 1,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 1
+    },
+    {
+      "id": "new-exclusion",
+      "expected": 1,
+      "caught": 1,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 1
+    },
+    {
+      "id": "fee-waiver",
+      "expected": 1,
+      "caught": 1,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 1
+    },
+    {
+      "id": "fee-number-shape",
+      "expected": 1,
+      "caught": 1,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 1
+    },
+    {
+      "id": "redemption-value",
+      "expected": 1,
+      "caught": 1,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 1
+    },
+    {
+      "id": "milestone-removed",
+      "expected": 1,
+      "caught": 1,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 1
+    },
+    {
+      "id": "new-benefit",
+      "expected": 1,
+      "caught": 1,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 1
+    },
+    {
+      "id": "spacing-only",
+      "expected": 0,
+      "caught": 0,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 0
+    },
+    {
+      "id": "punctuation-only",
+      "expected": 1,
+      "caught": 1,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 1
+    },
+    {
+      "id": "case-only",
+      "expected": 0,
+      "caught": 0,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 0
+    },
+    {
+      "id": "reorder-unchanged-elsewhere",
+      "expected": 0,
+      "caught": 0,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 0
+    },
+    {
+      "id": "demo-bank-gold",
+      "expected": 5,
+      "caught": 5,
+      "missed": [],
+      "wrongly_cosmetic": [],
+      "false_alarms": [],
+      "passages": 5,
+      "labels_right": 5,
+      "labels_expected": 5,
+      "label_model": "mock"
+    }
+  ]
+}

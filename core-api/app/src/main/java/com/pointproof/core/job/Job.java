@@ -8,6 +8,7 @@ public record Job(long id, String type, String idempotencyKey, String status, in
 
     public static final String FETCH = "terms.fetch";
     public static final String EXTRACT = "terms.extract";
+    public static final String DIFF = "terms.diff";
 
     public boolean isFinal() {
         return "succeeded".equals(status) || "failed".equals(status);

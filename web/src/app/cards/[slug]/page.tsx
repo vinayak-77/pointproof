@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -81,7 +82,10 @@ async function Card({ params }: { params: Params }) {
         {published ? (
           <p className="mt-3 text-sm text-ink-2">
             Rules version {published.version}, published {formatDate(published.published_at)}
-            {card.last_checked_at ? <>. Terms last checked {formatDate(card.last_checked_at)}.</> : "."}
+            {card.last_checked_at ? <>. Terms last checked {formatDate(card.last_checked_at)}.</> : "."}{" "}
+            <Link href={`/cards/${card.slug}/changes`} className="text-ink underline underline-offset-4">
+              Terms history
+            </Link>
           </p>
         ) : null}
       </header>

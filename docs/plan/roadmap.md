@@ -380,6 +380,7 @@ flowchart LR
 ## F9 Devaluation radar and card change history
 
 **Why:** the strongest differentiator. It tells each user what a change costs them, and shows the public a dated history.
+**Status:** Built 2026-12-20 with mocked labels, in review. Decisions: [`docs/decisions/F9-devaluation-radar.md`](../decisions/F9-devaluation-radar.md). Explainer: [`docs/explainers/F9-devaluation-radar.md`](../explainers/F9-devaluation-radar.md). Impact uses the F12 profile instead of 90 days (D6); a `radar_run` row instead of ShedLock (D4).
 **Depends on:** F2, F7, F8. **Estimate:** 1.5 weeks.
 
 **Flow (system, then user):** a nightly job queues `terms.refresh` per source → an unchanged hash ends the job → changed text is diffed by section → only changed passages go to the model, which classifies the change and re-extracts the affected rules → a draft version tagged `changed` enters review → the admin publishes → the engine replays each affected user's last 90 days under the old and new versions → users over the threshold get a `DEVALUATION` notification → the public card page shows the change in its history.
