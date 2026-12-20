@@ -55,3 +55,12 @@ Tasks 1 to 12 append from C1, in the format from [README.md](README.md).
 - **What we tried:** nothing else; the cause was clear once the file summary was read.
 - **Resolution:** `vitest.config.ts` limits unit tests to `src/**/*.test.ts`; browser tests stay in `e2e/` under Playwright (D38).
 - **Lesson:** read the test runner's file summary, not only the test count, when you add a second test runner to a project.
+
+### C7. A mock answer could have been reused as a real extraction
+
+- **Task:** LLM_MODE mock switch, 2026-12-20
+- **Problem:** the first version of mock mode cached the recorded Demo Bank Gold answer under `sha256(documents + prompt version + claude-sonnet-5-5)`, the same key a live run computes. After switching to live, the worker would have found the cache entry and published a hand-written answer as Sonnet's, without any call.
+- **Why it was hard:** every test passed: the cache works exactly as designed. The problem only appears across two runs in different modes, which no test did.
+- **What we tried:** traced which values feed the cache key and the draft while writing the explainer.
+- **Resolution:** mock mode labels the cache key, the log and the draft with `mock` (D43); a test checks that the mock key differs from the live one.
+- **Lesson:** when a stand-in shares a cache or ledger with the real thing, give it its own name in every key.

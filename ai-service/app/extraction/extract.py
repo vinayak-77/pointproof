@@ -18,6 +18,7 @@ from app.normalise.normalise import normalise
 from app.object_store import ObjectStore
 
 PURPOSE = "extract"
+MOCK_MODEL = "mock"
 
 
 def cache_key(document_hashes: list[str], prompt_version: str, model: str) -> str:
@@ -33,8 +34,12 @@ class ExtractHandler:
         extractor: ClaudeExtractor,
         models: ModelsConfig,
         budget_usd,
+        mocked: bool = False,
     ) -> None:
         self._core = core
+        # LLM_MODE=mock: drafts and cache entries are labelled "mock", so a recorded answer can
+        # never be reused or reviewed as if a real model had read the documents.
+        self._mocked = mocked
         self._store = store
         self._extractor = extractor
         self._models = models
@@ -44,12 +49,13 @@ class ExtractHandler:
         payload = job["payload"]
         documents = await self._normalise_all(payload["documents"])
         task = self._models.extract
-        key = cache_key([d.sha256 for d in documents], PROMPT_VERSION, task.model)
+        model = MOCK_MODEL if self._mocked else task.model
+        key = cache_key([d.sha256 for d in documents], PROMPT_VERSION, model)
         object_key = f"extractions/{key}.json"
 
         if await self._store.exists(object_key):
             result = ExtractionResult.model_validate_json(await self._store.get(object_key))
-            await self._log(job["id"], task.model, cache_hit=True)
+            await self._log(job["id"], model, cache_hit=True)
             cost, cache_hit = 0, True
         else:
             cache_hit = False
@@ -65,7 +71,7 @@ class ExtractHandler:
                 "card_id": payload["card_id"],
                 "refresh_id": payload["refresh_id"],
                 "extraction": result.model_dump(mode="json", by_alias=True, exclude_none=True),
-                "model": task.model,
+                "model": model,
                 "prompt_version": PROMPT_VERSION,
             }
         )

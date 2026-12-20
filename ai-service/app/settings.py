@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -20,6 +21,10 @@ class Settings(BaseSettings):
     # Prepaid credit with auto-reload off is the second stop.
     llm_extract_budget_usd: Decimal = Decimal("5")
     anthropic_api_key: str = ""
+    # "mock" (default) answers every model call from recorded files and costs nothing;
+    # "live" calls the Claude API and needs ANTHROPIC_API_KEY.
+    # Switching to live is a spending decision.
+    llm_mode: Literal["mock", "live"] = "mock"
     worker_name: str = "worker-1"
 
 

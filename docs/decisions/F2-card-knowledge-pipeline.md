@@ -530,3 +530,35 @@ D1 to D13 record the planning decisions behind [the F2 plan](../superpowers/plan
 - **Trade-off accepted:** someone has to run the eval by hand and commit the result before a prompt change can merge.
 - **Revisit if:** the project gets a hosted core-api the CI runner can reach (then CI can log to the same ledger).
 - **Assumptions to confirm:** Vinayak is fine with running the eval himself (about $0.15 a card) instead of CI running it.
+
+## Added 2026-12-20: LLM_MODE switch (mock answers, no spend)
+
+Vinayak asked to build everything that needs no payment and to mock what would. These decisions add a mock mode for every model call. Open assumption: **mock is the default; live needs both `LLM_MODE=live` and `ANTHROPIC_API_KEY`** (D41).
+
+### D41. `LLM_MODE=mock` is the default; live is an explicit switch
+
+- **Area:** AI, infra
+- **Decision:** a setting `LLM_MODE` (`mock` or `live`, default `mock`). In mock mode every model call is answered by `app/llm/mock.py`; in live mode the real client is used and a missing key fails clearly. `/health` reports the mode.
+- **Why:** with the default on mock, no new code path, test run or misconfigured worker can spend money; spending needs two deliberate settings.
+- **Alternatives considered:**
+  1. Mock only when the key is missing. Not chosen: adding the key for one smoke test would silently switch everything to paid calls.
+  2. A separate fake service on another port. Not chosen: more moving parts for the same result.
+- **Revisit if:** live becomes the normal production setting (then production sets it; development keeps mock).
+
+### D42. Recorded answers matched by a string, per purpose; no match is an error
+
+- **Area:** AI
+- **Decision:** answers live in `ai-service/fixtures/llm/<purpose>/*.json` (`match`, `stop_reason`, `output`); the first file whose `match` appears in the last user message answers, `default.json` catches the rest, and a request with no recording fails as a permanent error. Answers report model `mock` and zero tokens, so the call is logged at $0.
+- **Why:** a missing recording should be visible, not hidden behind an invented answer; zero tokens keep the budget ledger truthful.
+- **Alternatives considered:**
+  1. Generate a plausible answer from the prompt. Not chosen: it would be made-up data in a product whose rule is that every figure has a source.
+  2. Match on a hash of the whole prompt. Not chosen: any prompt edit would break every recording.
+
+### D43. Mock extractions are labelled "mock" in the cache key and the draft
+
+- **Area:** AI, database
+- **Decision:** in mock mode `ExtractHandler` uses `mock` instead of the configured model in the extraction cache key, the `llm_call` log and the draft's `model` field.
+- **Why:** see C7: otherwise a recorded answer would be cached under the real model's key and reused for free, and silently, once live mode is turned on; reviewers would also see a mock draft as a Sonnet one.
+- **Alternatives considered:**
+  1. Do not cache in mock mode. Not chosen: the cache path would then go untested in development.
+  2. A separate bucket for mock mode. Not chosen: the label does the same with no new config.
