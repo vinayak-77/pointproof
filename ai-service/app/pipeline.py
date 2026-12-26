@@ -12,6 +12,7 @@ from app.extraction.llm import ClaudeExtractor
 from app.fetch.fetcher import Fetcher, new_client
 from app.fetch.handler import FetchHandler
 from app.fetch.politeness import Politeness
+from app.llm.cap import MonthlyCap
 from app.llm.mock import MockAnthropic, client_for
 from app.statements.handler import StatementHandler
 from app.statements.llm_reader import PURPOSE as STATEMENT_PURPOSE
@@ -31,8 +32,9 @@ class _NoApiKey:
 def build_pipeline_handlers(settings: Any, core: Any, store: Any, redis: Any) -> dict[str, Any]:
     fetcher = Fetcher(new_client(), redis, Politeness(redis))
     models = get_models()
+    cap = MonthlyCap(core, models, settings.llm_monthly_cap_usd)
     if settings.llm_mode == "live" and settings.anthropic_api_key:
-        client: Any = client_for(settings, PURPOSE)
+        client: Any = client_for(settings, PURPOSE, cap)
     elif settings.llm_mode == "live":
         client = _NoApiKey()
     else:
@@ -45,8 +47,8 @@ def build_pipeline_handlers(settings: Any, core: Any, store: Any, redis: Any) ->
         settings.llm_extract_budget_usd,
         mocked=isinstance(client, MockAnthropic),
     )
-    statement = StatementHandler(core, store, redis, _statement_reader(settings, core, models))
-    diff = DiffHandler(core, _change_classifier(settings, core, models))
+    statement = StatementHandler(core, store, redis, _statement_reader(settings, core, models, cap))
+    diff = DiffHandler(core, _change_classifier(settings, core, models, cap))
     return {
         "fetch": FetchHandler(fetcher, store, core),
         "extract": extract,
@@ -55,13 +57,13 @@ def build_pipeline_handlers(settings: Any, core: Any, store: Any, redis: Any) ->
     }
 
 
-def _change_classifier(settings: Any, core: Any, models: Any) -> ChangeClassifier:
+def _change_classifier(settings: Any, core: Any, models: Any, cap: MonthlyCap) -> ChangeClassifier:
     """Labels changed passages. In live mode without a key every passage is "unclassified"
     (the diff itself needs no model); in mock mode answers come from fixtures/llm/change/."""
     if settings.llm_mode == "live" and not settings.anthropic_api_key:
         client = None
     else:
-        client = client_for(settings, CHANGE_PURPOSE)
+        client = client_for(settings, CHANGE_PURPOSE, cap)
     return ChangeClassifier(
         client,
         core,
@@ -71,12 +73,14 @@ def _change_classifier(settings: Any, core: Any, models: Any) -> ChangeClassifie
     )
 
 
-def _statement_reader(settings: Any, core: Any, models: Any) -> LlmStatementReader | None:
+def _statement_reader(
+    settings: Any, core: Any, models: Any, cap: MonthlyCap
+) -> LlmStatementReader | None:
     """The model fallback for unknown layouts. Off in live mode without a key (known layouts
     still work); in mock mode it answers only from fixtures/llm/statement/."""
     if settings.llm_mode == "live" and not settings.anthropic_api_key:
         return None
-    client = client_for(settings, STATEMENT_PURPOSE)
+    client = client_for(settings, STATEMENT_PURPOSE, cap)
     return LlmStatementReader(
         client,
         core,

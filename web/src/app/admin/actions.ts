@@ -87,3 +87,17 @@ export async function closeTermChange(changeId: number) {
     core(`/admin/term-changes/${changeId}/close`, { method: "POST", body: { reviewer: reviewer() } }),
   );
 }
+
+export async function closeFeedback(id: number) {
+  return attempt(() => core(`/admin/feedback/${id}/close`, { method: "POST", body: { reviewer: reviewer() } }));
+}
+
+export async function addInvite(email: string, note: string) {
+  return attempt(() =>
+    core("/admin/invites", { method: "POST", body: { email, invited_by: reviewer(), note: note.trim() || null } }),
+  );
+}
+
+export async function removeInvite(email: string) {
+  return attempt(() => core(`/admin/invites/${encodeURIComponent(email)}`, { method: "DELETE" }));
+}

@@ -1,5 +1,6 @@
 package com.pointproof.core.statement;
 
+import com.pointproof.core.beta.UserLimits;
 import com.pointproof.core.security.CurrentUser;
 import java.io.IOException;
 import org.springframework.http.HttpStatus;
@@ -20,7 +21,10 @@ public class StatementController {
     private final StatementService statements;
     private final StatementReport reports;
 
-    public StatementController(StatementService statements, StatementReport reports) {
+    private final UserLimits limits;
+
+    public StatementController(StatementService statements, StatementReport reports, UserLimits limits) {
+        this.limits = limits;
         this.statements = statements;
         this.reports = reports;
     }
@@ -30,6 +34,7 @@ public class StatementController {
     public ResponseEntity<StatementService.Summary> upload(@RequestParam(name = "file", required = false) MultipartFile file,
             @RequestParam(name = "wallet_card_id", required = false) Long walletCardId,
             @RequestParam(name = "password", required = false) String password) throws IOException {
+        limits.statementUpload(CurrentUser.id());
         byte[] bytes = file == null ? null : file.getBytes();
         StatementService.Upload u = statements.upload(CurrentUser.id(), walletCardId, bytes, password);
         return ResponseEntity.status(u.created() ? HttpStatus.CREATED : HttpStatus.OK).body(u.statement());

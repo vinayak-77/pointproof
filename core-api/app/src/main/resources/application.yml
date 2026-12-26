@@ -40,6 +40,9 @@ pointproof:
     # GOOGLE_CLIENT_ID turns "Sign in with Google" on; blank keeps it off (email codes only).
     jwt-secret: ${JWT_SECRET:}
     google-client-id: ${GOOGLE_CLIENT_ID:}
+  beta:
+    # R1: INVITE_ONLY=true on the beta server limits sign-in to addresses added at /admin/invites.
+    invite-only: ${INVITE_ONLY:false}
   statements:
     # F7: where uploaded statements are kept until parsed (S3 API; RustFS locally). Same bucket as the AI service.
     object-store-url: ${OBJECT_STORE_URL:http://localhost:9000}

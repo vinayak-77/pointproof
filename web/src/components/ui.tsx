@@ -19,7 +19,7 @@ export const input =
 
 export const label = "block text-sm text-ink-2";
 
-export function AdminFrame({ children, current }: { children: ReactNode; current?: "cards" | "jobs" | "reports" | "changes" }) {
+export function AdminFrame({ children, current }: { children: ReactNode; current?: "cards" | "jobs" | "reports" | "changes" | "feedback" | "invites" }) {
   const nav = (href: string, text: string, active: boolean) => (
     <Link
       href={href}
@@ -39,6 +39,8 @@ export function AdminFrame({ children, current }: { children: ReactNode; current
           {nav("/admin", "Review", current === "cards")}
           {nav("/admin/changes", "Changes", current === "changes")}
           {nav("/admin/reports", "Reports", current === "reports")}
+          {nav("/admin/feedback", "Feedback", current === "feedback")}
+          {nav("/admin/invites", "Invites", current === "invites")}
           {nav("/admin/jobs", "Failed jobs", current === "jobs")}
           {nav("/admin/cards/new", "Add a card", false)}
         </nav>

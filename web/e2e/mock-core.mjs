@@ -81,6 +81,19 @@ const freshChanges = () => [
     created_at: "2026-12-19T21:00:00Z" },
 ];
 let termChanges = freshChanges();
+// R1: feedback and invites.
+const freshFeedback = () => [
+  { id: 901, user_id: 3, user_email: "asha@example.com", page: "/wallet", message: "The add card button is hard to find on my phone.",
+    status: "open", closed_by: null, created_at: "2026-12-20T05:10:00Z" },
+  { id: 902, user_id: null, user_email: null, page: "/cards/demo-bank-gold", message: "Please add HDFC Infinia.",
+    status: "open", closed_by: null, created_at: "2026-12-20T04:00:00Z" },
+];
+let feedback = freshFeedback();
+const freshInvites = () => [
+  { email: "asha@example.com", invited_by: "reviewer", note: "College friend", created_at: "2026-12-18T09:00:00Z" },
+  { email: "ravi@example.com", invited_by: "reviewer", note: null, created_at: "2026-12-19T09:00:00Z" },
+];
+let invites = freshInvites();
 const histories = {
   [card.slug]: { slug: card.slug, name: card.name, issuer: card.issuer, versions: [
     { version: 2, published_at: "2026-12-20T06:30:00Z", current: true, change_types: ["cosmetic", "earn_rate", "fee"],
@@ -201,6 +214,8 @@ async function authApi(req, res, path) {
   if (path === "/api/v1/auth/email/start") {
     const email = String(body?.email ?? "").trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return send(res, 400, { error: "enter a valid email address", details: ["email"] });
+    // R1: the mock treats addresses starting "uninvited" as not on the invite list.
+    if (email.startsWith("uninvited")) return send(res, 403, { error: "PointProof is invite-only for now.", details: [] });
     codes.set(email, String(100000 + Math.floor(Math.random() * 900000)));
     return send(res, 202);
   }
@@ -237,6 +252,12 @@ async function meApi(req, res, path) {
     users.delete(user.email);
     wallets.delete(user.id);
     return send(res, 204);
+  }
+  if (path === "/api/v1/me/feedback" && req.method === "POST") {
+    const body = await readBody(req);
+    if (!String(body?.message ?? "").trim()) return send(res, 400, { error: "message: 1 to 2000 characters", details: [] });
+    feedback.unshift({ id: 900 + feedback.length + 10, user_id: user.id, user_email: user.email, page: body.page, message: body.message.trim(), status: "open", closed_by: null, created_at: now });
+    return send(res, 201, { id: 1 });
   }
   if (path === "/api/v1/me/wallet" && req.method === "GET") return send(res, 200, wallet);
   if (path.startsWith("/api/v1/me/statements")) return statementsApi(req, res, path, user, wallet);
@@ -376,6 +397,12 @@ async function publicApi(req, res, path, url) {
     const c = catalogue.find((x) => x.slug === m[1]);
     if (!c) return send(res, 404, { error: "card not found", details: [] });
     return send(res, 200, { card: c, published: c.published_version ? publicRules : null });
+  }
+  if (path === "/api/v1/feedback" && req.method === "POST") {
+    const body = await readBody(req);
+    if (!String(body?.message ?? "").trim()) return send(res, 400, { error: "message: 1 to 2000 characters", details: [] });
+    feedback.unshift({ id: 900 + feedback.length + 10, user_id: null, user_email: null, page: body.page, message: body.message.trim(), status: "open", closed_by: null, created_at: now });
+    return send(res, 201, { id: 1 });
   }
   m = path.match(/^\/api\/v1\/cards\/([^/]+)\/changes$/);
   if (m && req.method === "GET") {
@@ -555,6 +582,8 @@ createServer(async (req, res) => {
     published = null;
     reports = [freshReport()];
     termChanges = freshChanges();
+    feedback = freshFeedback();
+    invites = freshInvites();
     perClient.clear();
     resetAccounts();
     return send(res, 204);
@@ -656,6 +685,32 @@ createServer(async (req, res) => {
       id: 12, type: "terms.fetch", status: "failed", card_id: 1, card_name: card.name,
       url: "https://demo-bank.example/cards/gold/mitc.pdf", attempts: 5, error: "HTTP 503 from demo-bank.example", updated_at: now,
     }]);
+  }
+  if (path === "/admin/feedback" && req.method === "GET") {
+    return send(res, 200, feedback.filter((f) => f.status === (url.searchParams.get("status") ?? "open")));
+  }
+  m = path.match(/^\/admin\/feedback\/(\d+)\/close$/);
+  if (m) {
+    const f = feedback.find((x) => x.id === Number(m[1]));
+    if (!f) return send(res, 404, { error: "feedback not found", details: [] });
+    f.status = "closed";
+    f.closed_by = body.reviewer;
+    return send(res, 200, f);
+  }
+  if (path === "/admin/invites" && req.method === "GET") return send(res, 200, { invite_only: true, invites });
+  if (path === "/admin/invites" && req.method === "POST") {
+    const email = String(body?.email ?? "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return send(res, 400, { error: "enter a valid email address", details: ["email"] });
+    const invite = { email, invited_by: body.invited_by, note: body.note, created_at: now };
+    invites = [invite, ...invites.filter((i) => i.email !== email)];
+    return send(res, 201, invite);
+  }
+  m = path.match(/^\/admin\/invites\/(.+)$/);
+  if (m && req.method === "DELETE") {
+    const email = decodeURIComponent(m[1]);
+    if (!invites.some((i) => i.email === email)) return send(res, 404, { error: "invite not found", details: [] });
+    invites = invites.filter((i) => i.email !== email);
+    return send(res, 204);
   }
   if (path === "/admin/term-changes" && req.method === "GET") {
     const wanted = url.searchParams.get("status") ?? "open";
