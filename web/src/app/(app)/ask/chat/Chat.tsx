@@ -12,7 +12,7 @@ import type { ChatCitation, ChatMessage, ChatOutcome, ChatStatus, ChatThread } f
 
 const EXAMPLES = [
   "Which card for dinner at Starbucks, ₹1,500?",
-  "What is the annual fee on Demo Bank Gold?",
+  "What annual fees do my cards charge?",
   "Do my cards give airport lounge access?",
 ];
 

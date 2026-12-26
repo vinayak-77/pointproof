@@ -68,3 +68,12 @@ test("a statement that cannot be opened says why", async ({ page }) => {
   await expect(page.getByText("The PDF password is wrong. Upload the statement again with the right password.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Transactions" })).toHaveCount(0);
 });
+
+test("the report appears on its own when the statement has been read", async ({ page }) => {
+  await signInWithGold(page);
+  await page.getByLabel("Statement PDF, up to 10 MB").setInputFiles({ ...PDF, name: "slow.pdf" });
+  await page.getByRole("button", { name: "Upload statement" }).click();
+  await expect(page).toHaveURL(/\/statements\/\d+$/);
+  await expect(page.getByText("Reading the statement. This can take a few minutes")).toBeVisible();
+  await expect(page.getByText("more with the best card for each purchase")).toBeVisible({ timeout: 15_000 });
+});

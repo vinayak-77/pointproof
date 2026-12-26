@@ -71,12 +71,13 @@ public class Radar {
             this.points = points;
         }
 
-        @Scheduled(cron = "0 30 2 * * *", zone = "Asia/Kolkata")
+        // Every hour from then on: a computer that was asleep catches up, and a repeat on the same day does nothing.
+        @Scheduled(cron = "0 30 2-23 * * *", zone = "Asia/Kolkata")
         void run() {
             try {
                 log.info("radar: {} refreshes started", radar.runNight(points.today()));
             } catch (RuntimeException e) {
-                log.error("radar run failed, will run again tomorrow", e);
+                log.error("radar run failed", e);
             }
         }
     }

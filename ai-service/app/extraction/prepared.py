@@ -1,7 +1,7 @@
 """Rules a stronger model has already read once, from exactly the documents just fetched.
 
 CLAUDE.md: a cheap model for daily work, a stronger one only for one-off rule extraction. The model
-that runs free on a laptop misreads card terms (docs/challenges/REAL-local-model.md, C1), so the
+that runs free on a laptop misreads card terms (docs/challenges/REAL-local.md, C1), so the
 cards in prepared/ were read once by a stronger model from the bank's own pages, and the answer is
 kept here with the hash of every text it read. It is used only while the bank's documents say
 word for word the same. As soon as one word changes, the configured model reads the new terms.

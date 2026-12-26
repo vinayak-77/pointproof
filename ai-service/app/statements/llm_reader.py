@@ -53,7 +53,15 @@ SYSTEM = (
 )
 
 _LABELS = re.compile(
-    r"^\s*(?:name|customer name|card ?holder(?: name)?|primary card ?holder|dear)\s*[:,]?\s*(.+)$",
+    r"^\s*(?:name|customer name|card ?holder(?: name)?|primary card ?holder|dear)\s*[:,]?\s*(.+)$"
+    r"|\s(?:customer|card ?holder)?\s?name\s*:\s*(.+)$",  # in the middle of a line, with a colon
+    re.IGNORECASE,
+)
+# The bank's own charges and the tax on them. They are not purchases and earn nothing on any card.
+_BANK_CHARGE = re.compile(
+    r"\b(?:markup fee|mark-up fee|(?:annual|joining|renewal|membership|processing|redemption) fee"
+    r"|late (?:payment )?(?:fee|charge)|cash advance fee|over ?limit (?:fee|charge)"
+    r"|finance charges?|interest charges?|[ics]gst|gst on)\b",
     re.IGNORECASE,
 )
 
@@ -79,7 +87,7 @@ def prepare(pages: list[str]) -> str:
     """Masked text for the model: lines with a PIN code go whole, labelled names are masked
     wherever they appear, then card numbers, phones, emails and UPI ids."""
     lines = [ln for page in pages for ln in page.splitlines()]
-    names = [m.group(1).strip() for m in map(_LABELS.match, lines) if m]
+    names = [(m.group(1) or m.group(2)).strip() for m in map(_LABELS.search, lines) if m]
     kept = [mask_address_line(ln) for ln in lines]
     return mask("\n".join(kept), names)[:MAX_CHARS]
 
@@ -210,6 +218,8 @@ def _to_statement(answer: _Answer, text: str) -> ParsedStatement:
         description = mask(row.description.strip())[:200]
         if when is None or amount is None or not description:
             continue  # a row the model could not read cleanly is left out, never guessed
+        if row.kind == "debit" and _BANK_CHARGE.search(description):
+            continue
         if amount not in printed:
             log.warning("left out a row whose amount is not printed on the statement")
             continue

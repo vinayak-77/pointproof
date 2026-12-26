@@ -10,7 +10,7 @@ export function periodWords(s: Pick<StatementSummary, "period_start" | "period_e
 
 /** The status line under a statement. A failed one shows core's message for the user. */
 export function statusWords(s: Pick<StatementSummary, "status" | "transactions" | "error" | "needs_check">): string {
-  if (s.status === "parsing") return "Reading the statement. This takes up to a minute.";
+  if (s.status === "parsing") return "Reading the statement. This can take a few minutes, and the report appears here when it is ready.";
   if (s.status === "failed") return s.error ?? "This statement could not be read.";
   const count = `${s.transactions} ${s.transactions === 1 ? "transaction" : "transactions"}`;
   return s.needs_check ? `${count}, please check them` : count;

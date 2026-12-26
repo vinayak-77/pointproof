@@ -372,3 +372,30 @@ def test_a_row_whose_amount_is_not_printed_is_left_out() -> None:
     )
     kept = _to_statement(answer, "04/11 SWIGGY 1,450.00").transactions
     assert [t.description for t in kept] == ["SWIGGY"]
+
+
+def test_bank_charges_are_not_purchases() -> None:
+    rows = ["FCY MARKUP FEE", "IGST-VPS2631", "LATE PAYMENT FEE", "SCHOOL FEE PUNE", "BLUE COFFEE"]
+    answer = _Answer.model_validate(
+        {
+            "period_start": None,
+            "period_end": None,
+            "transactions": [
+                {
+                    "date": "2026-11-04",
+                    "description": d,
+                    "amount": "35.40",
+                    "kind": "debit",
+                    "international": False,
+                }
+                for d in rows
+            ],
+        }
+    )
+    kept = _to_statement(answer, "35.40").transactions
+    assert [t.description for t in kept] == ["SCHOOL FEE PUNE", "BLUE COFFEE"]
+
+
+def test_a_name_label_in_the_middle_of_a_line_is_masked_everywhere() -> None:
+    text = prepare(["Card 1234 Name : RAVI KUMAR", "UPI-RAVI KUMAR-ravi@okbank 350.00"])
+    assert "RAVI" not in text.upper()
