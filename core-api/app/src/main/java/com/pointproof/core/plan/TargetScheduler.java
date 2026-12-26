@@ -20,10 +20,12 @@ public class TargetScheduler {
     private static final Logger log = LoggerFactory.getLogger(TargetScheduler.class);
 
     private final TargetNudges nudges;
+    private final VerdictService verdicts;
     private final PointsService points;
 
-    public TargetScheduler(TargetNudges nudges, PointsService points) {
+    public TargetScheduler(TargetNudges nudges, VerdictService verdicts, PointsService points) {
         this.nudges = nudges;
+        this.verdicts = verdicts;
         this.points = points;
     }
 
@@ -33,6 +35,11 @@ public class TargetScheduler {
             log.info("target nudges: {} sent", nudges.sendDue(points.today()));
         } catch (RuntimeException e) {
             log.error("target nudges failed, will run again tomorrow", e);
+        }
+        try {
+            log.info("renewal verdicts: {} sent", verdicts.sendDue(points.today()));
+        } catch (RuntimeException e) {
+            log.error("renewal verdicts failed, will run again tomorrow", e);
         }
     }
 }

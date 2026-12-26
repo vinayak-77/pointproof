@@ -5,6 +5,8 @@
 //   node e2e/screenshots.mjs ../docs/screenshots/f5 f5
 //   node e2e/screenshots.mjs ../docs/screenshots/f8 f8
 //   node e2e/screenshots.mjs ../docs/screenshots/f10 f10
+//   node e2e/screenshots.mjs ../docs/screenshots/f11 f11
+//   node e2e/screenshots.mjs ../docs/screenshots/f12 f12
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
@@ -40,7 +42,7 @@ const f3 = [
   { name: "account", path: "/account" },
   { name: "ask", path: "/ask" },
 ];
-const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" || set === "f11" ? [] : f2;
+const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" || set === "f11" || set === "f12" ? [] : f2;
 const MOCK = process.env.MOCK_URL ?? "http://localhost:4010";
 
 async function signIn(page, email) {
@@ -154,6 +156,32 @@ async function f11Screens(page, suffix) {
   await shot("targets");
 }
 
+async function f12Screens(page, suffix) {
+  const shot = (name) => page.screenshot({ path: `${out}/${name}-${suffix}.png`, fullPage: true });
+  await page.goto(base + "/wallet/add", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Add Demo Bank Gold" }).click();
+  await page.waitForURL(/\/wallet$/);
+  await page.goto(base + "/advisor", { waitUntil: "networkidle" });
+  await shot("advisor-empty");
+  await page.getByRole("button", { name: "Fill in the questionnaire" }).click();
+  await page.getByLabel("Other, ₹ a month").fill("20000");
+  await shot("questionnaire");
+  await page.getByRole("button", { name: "Compare cards" }).click();
+  await page.getByText("From your answers to the questionnaire.").waitFor();
+  await page.waitForLoadState("networkidle");
+  await shot("advisor");
+  await page.goto(base + "/wallet", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByLabel("Anniversary month").selectOption("1");
+  await page.getByLabel("Anniversary year").fill("2025");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByText("counting the ₹2,500 fee waived").waitFor();
+  await page.getByRole("link", { name: "Keep, downgrade or cancel this card?" }).click();
+  await page.getByText("The three choices, a year").waitFor();
+  await page.waitForLoadState("networkidle");
+  await shot("verdict");
+}
+
 const browser = await chromium.launch();
 for (const scheme of ["light", "dark"]) {
   for (const width of [360, 1280]) {
@@ -185,6 +213,11 @@ for (const scheme of ["light", "dark"]) {
       await page.request.get(`${MOCK}/__reset`);
       await signIn(page, `screens-${scheme}-${width}@example.com`);
       await f11Screens(page, `${width}-${scheme}`);
+    }
+    if (set === "f12") {
+      await page.request.get(`${MOCK}/__reset`);
+      await signIn(page, `screens-${scheme}-${width}@example.com`);
+      await f12Screens(page, `${width}-${scheme}`);
     }
     if (set === "f3") {
       await page.request.get(`${MOCK}/__reset`);

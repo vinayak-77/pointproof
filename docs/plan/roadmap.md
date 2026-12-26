@@ -446,6 +446,7 @@ flowchart LR
 
 ## F12 New card advisor and keep, downgrade or cancel verdict
 
+**Status:** Built 2026-12-20, in review, from recorded spends or the questionnaire (F7 statements will add more). Decisions: [`docs/decisions/F12-advisor.md`](../decisions/F12-advisor.md). Explainer: [`docs/explainers/F12-advisor.md`](../explainers/F12-advisor.md). The `compare_new_card` chat tool comes with F6.
 **Why:** the two most expensive card decisions, answered from the user's own spending.
 **Depends on:** F7, F8 (and F6 for the chat tool). **Estimate:** 1 week.
 

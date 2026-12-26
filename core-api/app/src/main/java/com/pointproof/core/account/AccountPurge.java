@@ -48,6 +48,7 @@ public class AccountPurge {
         for (Due user : due) {
             Map<String, Integer> rows = new LinkedHashMap<>();
             rows.put("notification", delete("DELETE FROM notification WHERE user_id = :id", user.id()));
+            rows.put("spend_profile", delete("DELETE FROM spend_profile WHERE user_id = :id", user.id()));
             rows.put("points_lot", delete("DELETE FROM points_lot WHERE user_id = :id", user.id()));
             rows.put("spend", delete("DELETE FROM spend WHERE user_id = :id", user.id()));
             rows.put("wallet_card", delete("DELETE FROM wallet_card WHERE user_id = :id", user.id()));
