@@ -1,6 +1,7 @@
 package com.pointproof.core.pipeline;
 
 import com.pointproof.core.card.CardRepository;
+import com.pointproof.core.chat.TermChunks;
 import com.pointproof.core.card.CardSource;
 import com.pointproof.core.job.Job;
 import com.pointproof.core.job.JobRepository;
@@ -26,10 +27,12 @@ public class SourceDocumentIntake {
     private final JobRepository jobs;
     private final Json json;
     private final ChangeDetection changes;
+    private final TermChunks termChunks;
 
     public SourceDocumentIntake(SourceDocumentRepository documents, CardRepository cards, JobRepository jobs,
-            Json json, ChangeDetection changes) {
+            Json json, ChangeDetection changes, TermChunks termChunks) {
         this.changes = changes;
+        this.termChunks = termChunks;
         this.documents = documents;
         this.cards = cards;
         this.jobs = jobs;
@@ -63,6 +66,7 @@ public class SourceDocumentIntake {
         SourceDocument doc = documents.find(id).orElseThrow(() -> ApiException.notFound("source document"));
         documents.saveNormalisedText(id, text);
         changes.queueDiff(doc); // F9-S2: compare with the previous version of the same source
+        termChunks.replace(id, text); // F6-S3: passages for the chat's terms search
     }
 
     public String text(long id) {

@@ -100,3 +100,21 @@ class CoreClient:
 
     async def statement_file_deleted(self, statement_id: int) -> None:
         await self._call("POST", f"/internal/statements/{statement_id}/file-deleted")
+
+    # F6 chat: the agent's tools (one core endpoint each) and the checked answer of a turn
+    async def agent_raw(self, method: str, path: str, json: Any = None, params: Any = None) -> str:
+        """A tool call: the response body as text, so the model and the number check read the
+        same characters. A 4xx answer is returned as an error object, not raised: the model
+        can correct its input (a missing category, a card not in the wallet)."""
+        try:
+            response = await self._client.request(method, path, json=json, params=params)
+        except httpx2.TransportError as e:
+            raise RetryableError(f"core-api unreachable: {e}") from e
+        if response.status_code >= 500:
+            raise RetryableError(f"core-api {response.status_code} on {path}")
+        if response.status_code >= 400:
+            return response.text or f'{{"error": "{response.status_code}"}}'
+        return response.text
+
+    async def post_chat_answer(self, body: dict[str, Any]) -> None:
+        await self._call("POST", "/internal/chat/answers", json=body)

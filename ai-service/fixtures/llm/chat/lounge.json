@@ -1,0 +1,18 @@
+{
+  "match": "lounge",
+  "steps": [
+    {
+      "stop_reason": "tool_use",
+      "content": [
+        {"type": "tool_use", "id": "toolu_mock_lounge_1", "name": "search_terms",
+         "input": {"query": "airport lounge access"}}
+      ]
+    },
+    {
+      "stop_reason": "end_turn",
+      "content": [
+        {"type": "text", "text": "The card terms PointProof holds say nothing about airport lounge access, so I cannot tell you whether your cards include it. The bank's own site is the place to check."}
+      ]
+    }
+  ]
+}

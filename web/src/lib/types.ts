@@ -472,3 +472,30 @@ export type FeedbackItem = {
 export type Invite = { email: string; invited_by: string; note: string | null; created_at: string };
 
 export type InviteList = { invite_only: boolean; invites: Invite[] };
+
+// F6 chat
+export type ChatCitation = {
+  n: number;
+  key: string;
+  card: string | null;
+  quote: string;
+  url: string;
+  fetched_at: string | null;
+};
+
+export type ChatOutcome = "grounded" | "regenerated" | "template" | "declined" | "limited" | "error";
+
+export type ChatMessage = {
+  id: number;
+  role: "user" | "assistant";
+  text: string;
+  citations: ChatCitation[];
+  outcome: ChatOutcome | null;
+  created_at: string;
+};
+
+export type ChatThread = { id: number; title: string; messages: ChatMessage[] };
+
+export type ChatConversation = { id: number; title: string; created_at: string; updated_at: string };
+
+export type ChatStatus = { mode: "chat" | "form"; reason: string | null; daily_quota: number; remaining_today: number };

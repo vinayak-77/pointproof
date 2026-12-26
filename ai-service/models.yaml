@@ -13,6 +13,12 @@ change:
   model: claude-haiku-5-5
   effort: low
   max_tokens: 4000
+# F6: the chat assistant's tool loop, per model call. Cheapest capable model (CLAUDE.md); the turn
+# itself is capped at 4 tool rounds and 6,000 output tokens in code (app/chat/agent.py).
+chat:
+  model: claude-haiku-5-5
+  effort: low
+  max_tokens: 1500
 prices_usd_per_million: # checked 2026-12-13
   claude-opus-5-5: { input: 4.00, output: 20.00, cache_read: 0.20 }
   claude-sonnet-5-5: { input: 2.00, output: 10.00, cache_read: 0.10 }

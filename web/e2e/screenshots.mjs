@@ -62,7 +62,7 @@ const r1 = [
   { name: "admin-feedback", path: "/admin/feedback", wait: "Open feedback" },
   { name: "admin-invites", path: "/admin/invites", wait: "Invite someone" },
 ];
-const pages = set === "r1" ? r1 : set === "f9" ? f9 : set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" || set === "f11" || set === "f12" || set === "f7" ? [] : f2;
+const pages = set === "r1" ? r1 : set === "f9" ? f9 : set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" || set === "f11" || set === "f12" || set === "f7" || set === "f6" ? [] : f2;
 const MOCK = process.env.MOCK_URL ?? "http://localhost:4010";
 
 async function signIn(page, email) {
@@ -74,6 +74,34 @@ async function signIn(page, email) {
   await page.getByLabel("6-digit code").fill(code);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/wallet$/);
+}
+
+// F6: the chat empty, answered with a source open, a templated answer and a decline, earlier chats, and paused.
+async function f6Screens(page, suffix) {
+  const shot = (name, fullPage = true) => page.screenshot({ path: `${out}/${name}-${suffix}.png`, fullPage });
+  await page.goto(base + "/ask/chat", { waitUntil: "networkidle" });
+  await shot("chat-empty");
+  await page.getByRole("button", { name: "Which card for dinner at Starbucks, ₹1,500?" }).click();
+  await page.getByText(/Use Demo Bank Gold: it earns/).waitFor();
+  await shot("chat-answer");
+  await page.getByRole("button", { name: "Source 1, the bank’s words" }).click();
+  await page.getByRole("dialog").waitFor();
+  await shot("chat-source", false);
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByLabel("Ask a follow-up").fill("Which card for my phone bill?");
+  await page.keyboard.press("Enter");
+  await page.getByText("Built straight from PointProof").waitFor();
+  await page.getByLabel("Ask a follow-up").fill("Should I invest in shares?");
+  await page.keyboard.press("Enter");
+  await page.getByText("I can only help with credit card rewards").waitFor();
+  await shot("chat-template-and-decline");
+  await page.goto(base + "/ask/chat", { waitUntil: "networkidle" });
+  await page.getByText("Earlier chats").waitFor();
+  await shot("chat-earlier");
+  await page.request.get(`${MOCK}/__chat-paused`);
+  await page.goto(base + "/ask/chat", { waitUntil: "networkidle" });
+  await page.getByText("Chat is paused").waitFor();
+  await shot("chat-paused");
 }
 
 // F5: the Ask screen in each state.
@@ -264,6 +292,11 @@ for (const scheme of ["light", "dark"]) {
       await page.request.get(`${MOCK}/__reset`);
       await signIn(page, `screens-${scheme}-${width}@example.com`);
       await f11Screens(page, `${width}-${scheme}`);
+    }
+    if (set === "f6") {
+      await page.request.get(`${MOCK}/__reset`);
+      await signIn(page, `screens-${scheme}-${width}@example.com`);
+      await f6Screens(page, `${width}-${scheme}`);
     }
     if (set === "f7") {
       await page.request.get(`${MOCK}/__reset`);

@@ -30,6 +30,7 @@ class ModelsConfig:
     prices: dict[str, Price]
     statement: TaskModel | None = None
     change: TaskModel | None = None
+    chat: TaskModel | None = None
 
 
 def load_models(path: Path = MODELS_FILE) -> ModelsConfig:
@@ -46,10 +47,13 @@ def load_models(path: Path = MODELS_FILE) -> ModelsConfig:
     extract = TaskModel(**raw["extract"])
     statement = TaskModel(**raw["statement"]) if "statement" in raw else None
     change = TaskModel(**raw["change"]) if "change" in raw else None
-    for task in (extract, statement, change):
+    chat = TaskModel(**raw["chat"]) if "chat" in raw else None
+    for task in (extract, statement, change, chat):
         if task is not None and task.model not in prices:
             raise ValueError(f"no price for {task.model} in {path.name}")
-    return ModelsConfig(extract=extract, prices=prices, statement=statement, change=change)
+    return ModelsConfig(
+        extract=extract, prices=prices, statement=statement, change=change, chat=chat
+    )
 
 
 @lru_cache

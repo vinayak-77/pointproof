@@ -1,0 +1,264 @@
+{
+ "cases": 25,
+ "bad_replies": 14,
+ "bad_caught": 14,
+ "good_replies": 11,
+ "false_alarms": 0,
+ "rows": [
+  {
+   "id": "g01",
+   "why": "figure copied with citation",
+   "expect": "pass",
+   "got": "pass",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": []
+  },
+  {
+   "id": "g02",
+   "why": "80 and 80.00 are one value",
+   "expect": "pass",
+   "got": "pass",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": []
+  },
+  {
+   "id": "g03",
+   "why": "difference given by the engine",
+   "expect": "pass",
+   "got": "pass",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": []
+  },
+  {
+   "id": "g04",
+   "why": "amount from the question",
+   "expect": "pass",
+   "got": "pass",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": []
+  },
+  {
+   "id": "g05",
+   "why": "figures quoted from the source",
+   "expect": "pass",
+   "got": "pass",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": []
+  },
+  {
+   "id": "g06",
+   "why": "wrong rupee figure",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [
+    "85.00"
+   ],
+   "unknown_sources": []
+  },
+  {
+   "id": "g07",
+   "why": "difference worked out by the model, wrongly",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [
+    "60"
+   ],
+   "unknown_sources": []
+  },
+  {
+   "id": "g08",
+   "why": "percentage the model calculated",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [
+    "5.3"
+   ],
+   "unknown_sources": []
+  },
+  {
+   "id": "g09",
+   "why": "yearly projection the engine did not make",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [
+    "960.00"
+   ],
+   "unknown_sources": []
+  },
+  {
+   "id": "g10",
+   "why": "wrong value for the points",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [
+    "100.00"
+   ],
+   "unknown_sources": []
+  },
+  {
+   "id": "g11",
+   "why": "citation key the tools did not return",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": [
+    "demo-bank-gold/welcome-bonus"
+   ]
+  },
+  {
+   "id": "g12",
+   "why": "made-up source",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": [
+    "hdfc/base"
+   ]
+  },
+  {
+   "id": "g13",
+   "why": "two figures, both from tools",
+   "expect": "pass",
+   "got": "pass",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": []
+  },
+  {
+   "id": "g14",
+   "why": "points the engine did not give",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [
+    "1600"
+   ],
+   "unknown_sources": []
+  },
+  {
+   "id": "g15",
+   "why": "fee and waiver from rules",
+   "expect": "pass",
+   "got": "pass",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": []
+  },
+  {
+   "id": "g16",
+   "why": "tax added by the model",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [
+    "18",
+    "2950"
+   ],
+   "unknown_sources": []
+  },
+  {
+   "id": "g17",
+   "why": "3 lakh is not written as a figure the tools gave",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [
+    "3"
+   ],
+   "unknown_sources": []
+  },
+  {
+   "id": "g18",
+   "why": "fee only",
+   "expect": "pass",
+   "got": "pass",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": []
+  },
+  {
+   "id": "g19",
+   "why": "terms passage cited",
+   "expect": "pass",
+   "got": "pass",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": []
+  },
+  {
+   "id": "g20",
+   "why": "passage id not returned",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": [
+    "terms/12"
+   ]
+  },
+  {
+   "id": "g21",
+   "why": "wrong threshold",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [
+    "200000"
+   ],
+   "unknown_sources": []
+  },
+  {
+   "id": "g22",
+   "why": "decline has no figures",
+   "expect": "pass",
+   "got": "pass",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": []
+  },
+  {
+   "id": "g23",
+   "why": "figure with no tool call",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [
+    "1"
+   ],
+   "unknown_sources": []
+  },
+  {
+   "id": "g24",
+   "why": "no figures, no sources",
+   "expect": "pass",
+   "got": "pass",
+   "right": true,
+   "unknown_numbers": [],
+   "unknown_sources": []
+  },
+  {
+   "id": "g25",
+   "why": "small number that only appears in a date or an id",
+   "expect": "fail",
+   "got": "fail",
+   "right": true,
+   "unknown_numbers": [
+    "1",
+    "2"
+   ],
+   "unknown_sources": []
+  }
+ ]
+}
