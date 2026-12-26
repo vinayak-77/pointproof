@@ -405,3 +405,54 @@ export type StatementReport = {
   notes: string[];
   message: string | null;
 };
+
+// Devaluation radar (F9).
+export type ChangeType =
+  | "earn_rate"
+  | "cap"
+  | "exclusion"
+  | "fee"
+  | "milestone"
+  | "redemption"
+  | "cosmetic"
+  | "unclassified";
+
+export type TermChange = {
+  id: number;
+  card_id: number;
+  card_slug: string;
+  card_name: string;
+  section: string | null;
+  old_text: string | null;
+  new_text: string | null;
+  change_type: ChangeType;
+  summary: string | null;
+  model: string | null;
+  status: "open" | "closed" | "published";
+  closed_by: string | null;
+  rule_set_id: number | null;
+  created_at: string;
+};
+
+export type RuleChange = {
+  rule_key: string;
+  change: "added" | "removed" | "changed";
+  old_quote: string | null;
+  new_quote: string | null;
+};
+
+export type TermsVersion = {
+  version: number;
+  published_at: string;
+  current: boolean;
+  change_types: ChangeType[];
+  summaries: string[];
+  rules: RuleChange[];
+};
+
+export type TermsHistory = {
+  slug: string;
+  name: string;
+  issuer: string;
+  versions: TermsVersion[];
+};

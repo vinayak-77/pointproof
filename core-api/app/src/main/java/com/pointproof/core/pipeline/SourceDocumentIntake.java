@@ -6,6 +6,7 @@ import com.pointproof.core.job.Job;
 import com.pointproof.core.job.JobRepository;
 import com.pointproof.core.pipeline.InternalPipelineController.IntakeResult;
 import com.pointproof.core.pipeline.InternalPipelineController.NewDocument;
+import com.pointproof.core.radar.ChangeDetection;
 import com.pointproof.core.support.ApiException;
 import com.pointproof.core.support.Json;
 import java.util.List;
@@ -24,9 +25,11 @@ public class SourceDocumentIntake {
     private final CardRepository cards;
     private final JobRepository jobs;
     private final Json json;
+    private final ChangeDetection changes;
 
     public SourceDocumentIntake(SourceDocumentRepository documents, CardRepository cards, JobRepository jobs,
-            Json json) {
+            Json json, ChangeDetection changes) {
+        this.changes = changes;
         this.documents = documents;
         this.cards = cards;
         this.jobs = jobs;
@@ -57,7 +60,16 @@ public class SourceDocumentIntake {
 
     @Transactional
     public void saveText(long id, String text) {
-        documents.find(id).orElseThrow(() -> ApiException.notFound("source document"));
+        SourceDocument doc = documents.find(id).orElseThrow(() -> ApiException.notFound("source document"));
         documents.saveNormalisedText(id, text);
+        changes.queueDiff(doc); // F9-S2: compare with the previous version of the same source
+    }
+
+    public String text(long id) {
+        SourceDocument doc = documents.find(id).orElseThrow(() -> ApiException.notFound("source document"));
+        if (doc.normalisedText() == null) {
+            throw ApiException.notFound("text of source document " + id);
+        }
+        return doc.normalisedText();
     }
 }

@@ -81,3 +81,9 @@ export async function resolveReport(reportId: number, accepted: boolean, note: s
     }),
   );
 }
+
+export async function closeTermChange(changeId: number) {
+  return attempt(() =>
+    core(`/admin/term-changes/${changeId}/close`, { method: "POST", body: { reviewer: reviewer() } }),
+  );
+}

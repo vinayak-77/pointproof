@@ -8,6 +8,7 @@
 //   node e2e/screenshots.mjs ../docs/screenshots/f11 f11
 //   node e2e/screenshots.mjs ../docs/screenshots/f12 f12
 //   node e2e/screenshots.mjs ../docs/screenshots/f7 f7
+//   node e2e/screenshots.mjs ../docs/screenshots/f9 f9
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
@@ -43,7 +44,16 @@ const f3 = [
   { name: "account", path: "/account" },
   { name: "ask", path: "/ask" },
 ];
-const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" || set === "f11" || set === "f12" || set === "f7" ? [] : f2;
+// F9: the admin list of changes found on bank pages, and the public terms history in each state.
+const f9 = [
+  { name: "changes", path: "/admin/changes", wait: "Open changes" },
+  { name: "change-closed", path: "/admin/changes", click: /^Close, no difference/, wait: "Closed. It will not appear" },
+  { name: "history", path: "/cards/demo-bank-gold/changes", wait: "Version 2" },
+  { name: "history-first-version", path: "/cards/demo-cashback/changes", wait: "The first version we published." },
+  { name: "history-unverified", path: "/cards/demo-bank-classic/changes", wait: "No version of this card" },
+  { name: "card-history-link", path: "/cards/demo-bank-gold", wait: "Terms history" },
+];
+const pages = set === "f9" ? f9 : set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" || set === "f11" || set === "f12" || set === "f7" ? [] : f2;
 const MOCK = process.env.MOCK_URL ?? "http://localhost:4010";
 
 async function signIn(page, email) {
@@ -256,6 +266,7 @@ for (const scheme of ["light", "dark"]) {
       await signIn(page, `screens-${scheme}-${width}@example.com`);
       await f12Screens(page, `${width}-${scheme}`);
     }
+    if (set === "f9") await page.request.get(`${MOCK}/__reset`);
     if (set === "f3") {
       await page.request.get(`${MOCK}/__reset`);
       await signIn(page, `screens-${scheme}-${width}@example.com`);
@@ -275,7 +286,8 @@ for (const scheme of ["light", "dark"]) {
         continue;
       }
       await page.goto(base + p.path, { waitUntil: "networkidle" });
-      if (p.click) await page.getByRole("button", { name: p.click }).click();
+      if (p.click) await page.getByRole("button", { name: p.click }).first().click();
+      if (p.wait) await page.getByText(p.wait).first().waitFor();
       if (p.report) await page.getByRole("button", { name: "Report a problem" }).click();
       if (p.addGold) {
         await page.screenshot({ path: `${out}/${p.name}-${width}-${scheme}.png`, fullPage: true });

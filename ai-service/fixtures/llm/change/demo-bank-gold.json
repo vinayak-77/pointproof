@@ -1,0 +1,13 @@
+{
+  "_note": "Hand-written labels for the fictional Demo Bank Gold terms pair in tests/fixtures/terms/ (2026 -> 2027). Not model output. There is no default.json: passages with no recording stay unclassified for a person to label.",
+  "match": "Earn 5X Reward Points on dining, capped at 1,500 bonus Reward Points",
+  "stop_reason": "end_turn",
+  "output": {
+    "labels": [
+      {"index": 0, "change_type": "cosmetic", "summary": "Wording only: spends is now spending."},
+      {"index": 1, "change_type": "earn_rate", "summary": "Dining drops from 10X to 5X Reward Points and the bonus cap falls from 2,500 to 1,500 points a statement cycle."},
+      {"index": 2, "change_type": "exclusion", "summary": "Insurance and utility payments no longer earn Reward Points."},
+      {"index": 3, "change_type": "fee", "summary": "The annual fee waiver now needs ₹5,00,000 of spends a year instead of ₹3,00,000."}
+    ]
+  }
+}

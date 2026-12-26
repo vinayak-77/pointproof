@@ -2,6 +2,9 @@
 
 from typing import Any
 
+from app.changes.classify import PURPOSE as CHANGE_PURPOSE
+from app.changes.classify import ChangeClassifier
+from app.changes.handler import DiffHandler
 from app.errors import PermanentError
 from app.extraction.config import get_models
 from app.extraction.extract import PURPOSE, ExtractHandler
@@ -43,7 +46,29 @@ def build_pipeline_handlers(settings: Any, core: Any, store: Any, redis: Any) ->
         mocked=isinstance(client, MockAnthropic),
     )
     statement = StatementHandler(core, store, redis, _statement_reader(settings, core, models))
-    return {"fetch": FetchHandler(fetcher, store, core), "extract": extract, "statement": statement}
+    diff = DiffHandler(core, _change_classifier(settings, core, models))
+    return {
+        "fetch": FetchHandler(fetcher, store, core),
+        "extract": extract,
+        "statement": statement,
+        "diff": diff,
+    }
+
+
+def _change_classifier(settings: Any, core: Any, models: Any) -> ChangeClassifier:
+    """Labels changed passages. In live mode without a key every passage is "unclassified"
+    (the diff itself needs no model); in mock mode answers come from fixtures/llm/change/."""
+    if settings.llm_mode == "live" and not settings.anthropic_api_key:
+        client = None
+    else:
+        client = client_for(settings, CHANGE_PURPOSE)
+    return ChangeClassifier(
+        client,
+        core,
+        models,
+        settings.llm_change_budget_usd,
+        mocked=isinstance(client, MockAnthropic),
+    )
 
 
 def _statement_reader(settings: Any, core: Any, models: Any) -> LlmStatementReader | None:

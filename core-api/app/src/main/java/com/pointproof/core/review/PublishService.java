@@ -1,5 +1,7 @@
 package com.pointproof.core.review;
 
+import com.pointproof.core.radar.ChangeDetection;
+import com.pointproof.core.radar.RulesPublished;
 import com.pointproof.core.review.GoldenExampleService.PurchaseInput;
 import com.pointproof.core.review.GoldenExampleService.StateInput;
 import com.pointproof.core.support.ApiException;
@@ -14,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -32,11 +35,15 @@ public class PublishService {
     private final ReviewRepository review;
     private final GoldenExampleService golden;
     private final Json json;
+    private final ChangeDetection changes;
+    private final ApplicationEventPublisher events;
     private final RuleSetParser parser = new RuleSetParser();
     private final RewardsEngine engine = new RewardsEngine();
 
     public PublishService(RuleSetRepository ruleSets, ReviewRepository review, GoldenExampleService golden,
-            Json json) {
+            Json json, ChangeDetection changes, ApplicationEventPublisher events) {
+        this.changes = changes;
+        this.events = events;
         this.ruleSets = ruleSets;
         this.review = review;
         this.golden = golden;
@@ -95,6 +102,9 @@ public class PublishService {
             throw ApiException.conflict("another version of this card was published at the same time");
         }
         review.insertEvent(id, "publish", null, reviewer, null, null, null);
+        // F9: the card's open term changes join this version's history; holders' impact runs after commit.
+        changes.linkOpen(row.cardId(), id);
+        events.publishEvent(new RulesPublished(row.cardId(), current.map(RuleSetRow::id).orElse(null), id));
     }
 
     private static String describe(ExplanationStep step) {

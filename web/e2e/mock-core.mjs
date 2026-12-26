@@ -63,6 +63,45 @@ const freshReport = () => ({
 reports = [freshReport()];
 let status = "in_review";
 let published = null;
+// F9: changes the radar found on the Demo Bank Gold page (2026 -> 2027 terms), and the card's public history.
+const freshChanges = () => [
+  { id: 801, card_id: 1, card_slug: card.slug, card_name: card.name, section: "Rewards",
+    old_text: "Earn 10X Reward Points on dining, capped at 2,500 bonus Reward Points per statement cycle.",
+    new_text: "Earn 5X Reward Points on dining, capped at 1,500 bonus Reward Points per statement cycle.",
+    change_type: "earn_rate", summary: "Dining drops from 10X to 5X Reward Points and the bonus cap falls from 2,500 to 1,500 points a statement cycle.",
+    model: "mock", status: "open", closed_by: null, rule_set_id: null, created_at: "2026-12-19T21:00:00Z" },
+  { id: 802, card_id: 1, card_slug: card.slug, card_name: card.name, section: "Fees and charges",
+    old_text: "| Annual fee | \u20b92,500, waived on spends of \u20b93,00,000 in a year |",
+    new_text: "| Annual fee | \u20b92,500, waived on spends of \u20b95,00,000 in a year |",
+    change_type: "fee", summary: "The annual fee waiver now needs \u20b95,00,000 of spends a year instead of \u20b93,00,000.",
+    model: "mock", status: "open", closed_by: null, rule_set_id: null, created_at: "2026-12-19T21:00:00Z" },
+  { id: 803, card_id: 1, card_slug: card.slug, card_name: card.name, section: "Lounge",
+    old_text: null, new_text: "Two complimentary domestic lounge visits each quarter.",
+    change_type: "unclassified", summary: null, model: "none", status: "open", closed_by: null, rule_set_id: null,
+    created_at: "2026-12-19T21:00:00Z" },
+];
+let termChanges = freshChanges();
+const histories = {
+  [card.slug]: { slug: card.slug, name: card.name, issuer: card.issuer, versions: [
+    { version: 2, published_at: "2026-12-20T06:30:00Z", current: true, change_types: ["cosmetic", "earn_rate", "fee"],
+      summaries: [
+        "Dining drops from 10X to 5X Reward Points and the bonus cap falls from 2,500 to 1,500 points a statement cycle.",
+        "The annual fee waiver now needs \u20b95,00,000 of spends a year instead of \u20b93,00,000.",
+      ],
+      rules: [
+        { rule_key: "dining-10x", change: "changed", old_quote: "Earn 10X Reward Points on dining, capped at 2,500 bonus Reward Points per statement cycle.",
+          new_quote: "Earn 5X Reward Points on dining, capped at 1,500 bonus Reward Points per statement cycle." },
+        { rule_key: "fees", change: "changed", old_quote: "Annual fee \u20b92,500, waived on spends of \u20b93,00,000 in a year",
+          new_quote: "Annual fee \u20b92,500, waived on spends of \u20b95,00,000 in a year" },
+        { rule_key: "welcome", change: "removed", old_quote: "Demo Lounge membership for one year on spends of \u20b950,000 in the first 90 days.", new_quote: null },
+      ] },
+    { version: 1, published_at: "2026-12-15T10:00:00Z", current: false, change_types: [], summaries: [], rules: [] },
+  ] },
+  "demo-cashback": { slug: "demo-cashback", name: "Demo Cashback", issuer: "Demo Bank", versions: [
+    { version: 1, published_at: "2026-12-15T10:00:00Z", current: true, change_types: [], summaries: [], rules: [] },
+  ] },
+  [classic.slug]: { slug: classic.slug, name: classic.name, issuer: classic.issuer, versions: [] },
+};
 const examples = [
   {
     id: 1,
@@ -338,6 +377,11 @@ async function publicApi(req, res, path, url) {
     if (!c) return send(res, 404, { error: "card not found", details: [] });
     return send(res, 200, { card: c, published: c.published_version ? publicRules : null });
   }
+  m = path.match(/^\/api\/v1\/cards\/([^/]+)\/changes$/);
+  if (m && req.method === "GET") {
+    const h = histories[m[1]];
+    return h ? send(res, 200, h) : send(res, 404, { error: "card not found", details: [] });
+  }
   m = path.match(/^\/api\/v1\/cards\/([^/]+)\/reports$/);
   if (m && req.method === "POST") {
     const body = await readBody(req);
@@ -510,6 +554,7 @@ createServer(async (req, res) => {
     status = "in_review";
     published = null;
     reports = [freshReport()];
+    termChanges = freshChanges();
     perClient.clear();
     resetAccounts();
     return send(res, 204);
@@ -611,6 +656,18 @@ createServer(async (req, res) => {
       id: 12, type: "terms.fetch", status: "failed", card_id: 1, card_name: card.name,
       url: "https://demo-bank.example/cards/gold/mitc.pdf", attempts: 5, error: "HTTP 503 from demo-bank.example", updated_at: now,
     }]);
+  }
+  if (path === "/admin/term-changes" && req.method === "GET") {
+    const wanted = url.searchParams.get("status") ?? "open";
+    return send(res, 200, termChanges.filter((c) => c.status === wanted));
+  }
+  m = path.match(/^\/admin\/term-changes\/(\d+)\/close$/);
+  if (m) {
+    const c = termChanges.find((x) => x.id === Number(m[1]));
+    if (!c) return send(res, 404, { error: "change not found", details: [] });
+    c.status = "closed";
+    c.closed_by = body.reviewer;
+    return send(res, 200, c);
   }
   if (path === "/admin/reports" && req.method === "GET") return send(res, 200, reports.filter((r) => r.status === "open"));
   m = path.match(/^\/admin\/reports\/(\d+)\/resolve$/);

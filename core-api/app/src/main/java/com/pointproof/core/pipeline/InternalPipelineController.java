@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -36,6 +37,12 @@ public class InternalPipelineController {
     @PostMapping
     public IntakeResult create(@Valid @RequestBody NewDocument request) {
         return intake.accept(request);
+    }
+
+    /** F9-S2: the normalised text, for the diff job. */
+    @GetMapping("/{id}/text")
+    public DocumentText text(@PathVariable long id) {
+        return new DocumentText(intake.text(id));
     }
 
     @PutMapping("/{id}/text")
