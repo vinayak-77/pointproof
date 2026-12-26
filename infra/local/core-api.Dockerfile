@@ -1,4 +1,4 @@
-# core-api for the localhost demo. Build context: the repository root (the engine packages schema/).
+# core-api for the app on localhost. Build context: the repository root (the engine packages schema/).
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /src/core-api
 COPY core-api/gradlew core-api/settings.gradle.kts ./

@@ -1,4 +1,4 @@
-# web for the localhost demo. Build context: the repository root.
+# web for the app on localhost. Build context: the repository root.
 FROM node:22-slim
 WORKDIR /web
 ENV NEXT_TELEMETRY_DISABLED=1

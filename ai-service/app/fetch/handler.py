@@ -5,6 +5,7 @@ from typing import Any
 
 from app.core_client import CoreClient
 from app.fetch.fetcher import Fetcher
+from app.normalise.pages import with_pages
 from app.object_store import ObjectStore
 
 
@@ -30,7 +31,7 @@ class FetchHandler:
             {
                 "job_id": job["id"],
                 "card_source_id": payload["card_source_id"],
-                "url": fetched.url,
+                "url": with_pages(fetched.url, payload["url"]),
                 "kind": fetched.kind,
                 "sha256": sha,
                 "object_key": key,

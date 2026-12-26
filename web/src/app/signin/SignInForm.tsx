@@ -16,11 +16,11 @@ type GoogleId = {
   };
 };
 
-type Props = { next: string; googleClientId: string | null; demoEmail?: string };
+type Props = { next: string; googleClientId: string | null; codeInLog?: boolean };
 
-export function SignInForm({ next, googleClientId, demoEmail = "" }: Props) {
+export function SignInForm({ next, googleClientId, codeInLog = false }: Props) {
   const [step, setStep] = useState<"email" | "code">("email");
-  const [email, setEmail] = useState(demoEmail);
+  const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -77,13 +77,14 @@ export function SignInForm({ next, googleClientId, demoEmail = "" }: Props) {
             className={input}
           />
           <button type="submit" disabled={pending} className={`${button.primary} w-full`}>
-            {pending ? "Sending…" : "Email me a code"}
+            {pending ? "Sending…" : codeInLog ? "Get a code" : "Email me a code"}
           </button>
         </form>
       ) : (
         <form onSubmit={submitCode} className="space-y-3">
           <p className="text-sm text-ink-2">
-            We sent a code to <span className="text-ink">{email}</span>. It works for 10 minutes.
+            {codeInLog ? "The code is ready for " : "We sent a code to "}
+            <span className="text-ink">{email}</span>. It works for 10 minutes.
           </p>
           <label htmlFor="code" className={label}>
             6-digit code

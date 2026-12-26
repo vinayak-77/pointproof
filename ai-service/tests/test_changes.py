@@ -44,7 +44,9 @@ class FakeCore:
 def classifier(core: FakeCore, client: Any = None, mocked: bool = True) -> ChangeClassifier:
     if client is None and mocked:
         client = MockAnthropic("change")
-    return ChangeClassifier(client, core, get_models(), Decimal("1"), mocked=mocked)
+    return ChangeClassifier(
+        client, core, get_models(), Decimal("1"), free_model="mock" if mocked else None
+    )
 
 
 def test_sections_split_by_heading_with_one_block_per_table_row() -> None:

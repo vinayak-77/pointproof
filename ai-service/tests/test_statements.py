@@ -16,7 +16,7 @@ from app.statements import errors
 from app.statements.errors import StatementProblem
 from app.statements.handler import StatementHandler, password_key
 from app.statements.layouts import demo_bank
-from app.statements.llm_reader import LlmStatementReader, prepare
+from app.statements.llm_reader import LlmStatementReader, _Answer, _to_statement, parts, prepare
 from app.statements.masking import mask
 from app.statements.pdf import MAX_PAGES, page_texts
 
@@ -49,6 +49,8 @@ SAMPLE_LINES = [
     "Mobile +91 98765 43210, email asha.verma@example.com",
     CITY,
     "04/11 ZOMATO ORDER 640.00",
+    "09/11 BIGBASKET 2,150.75",
+    "15/11 PAYMENT THANK YOU 3,000.00 CR",
 ]
 
 
@@ -189,7 +191,11 @@ def reader(
     core: FakeCore, client: Any = None, mocked: bool = True, budget: str = "1"
 ) -> LlmStatementReader:
     return LlmStatementReader(
-        client or MockAnthropic("statement"), core, load_models(), Decimal(budget), mocked=mocked
+        client or MockAnthropic("statement"),
+        core,
+        load_models(),
+        Decimal(budget),
+        free_model="mock" if mocked else None,
     )
 
 
@@ -342,3 +348,27 @@ async def test_job_keeps_the_pdf_for_a_retry_and_drops_it_on_a_rejection() -> No
         await handler(job())
     # Not a user-fixable problem: core-api shows its generic message, the PDF still goes.
     assert "failed" not in core.kinds() and not await store.exists(KEY)
+
+
+def test_a_long_statement_is_split_between_lines_only() -> None:
+    lines = [f"line {i} " + "x" * 50 for i in range(40)]
+    split = parts("\n".join(lines), limit=500)
+    assert len(split) > 1
+    assert "\n".join(split).splitlines() == lines
+    assert parts("short") == ["short"]
+
+
+def test_a_row_whose_amount_is_not_printed_is_left_out() -> None:
+    row = {"date": "2026-11-04", "kind": "debit", "international": False}
+    answer = _Answer.model_validate(
+        {
+            "period_start": None,
+            "period_end": None,
+            "transactions": [
+                {**row, "description": "SWIGGY", "amount": "1450"},
+                {**row, "description": "INVENTED", "amount": "999.00"},
+            ],
+        }
+    )
+    kept = _to_statement(answer, "04/11 SWIGGY 1,450.00").transactions
+    assert [t.description for t in kept] == ["SWIGGY"]

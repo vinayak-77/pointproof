@@ -9,16 +9,17 @@ from typing import Any
 
 from app.core_client import CoreClient
 from app.errors import PermanentError
+from app.extraction import prepared
 from app.extraction.config import ModelsConfig
 from app.extraction.costs import cost_micros, priciest, to_usd, worst_case_micros
 from app.extraction.llm import ClaudeExtractor, LlmResponse
 from app.extraction.prompt import PROMPT_VERSION, DocumentText, system_prompt, user_message
 from app.extraction.result import ExtractionResult
 from app.normalise.normalise import normalise
+from app.normalise.pages import pages_in
 from app.object_store import ObjectStore
 
 PURPOSE = "extract"
-MOCK_MODEL = "mock"
 
 
 def cache_key(document_hashes: list[str], prompt_version: str, model: str) -> str:
@@ -34,12 +35,12 @@ class ExtractHandler:
         extractor: ClaudeExtractor,
         models: ModelsConfig,
         budget_usd,
-        mocked: bool = False,
+        free_model: str | None = None,
     ) -> None:
         self._core = core
-        # LLM_MODE=mock: drafts and cache entries are labelled "mock", so a recorded answer can
-        # never be reused or reviewed as if a real model had read the documents.
-        self._mocked = mocked
+        # "mock" or "local/<model>": drafts and cache entries carry that name, so an answer is never
+        # reused or reviewed as if another model had read the documents. None is a paid model.
+        self._free_model = free_model
         self._store = store
         self._extractor = extractor
         self._models = models
@@ -49,11 +50,14 @@ class ExtractHandler:
         payload = job["payload"]
         documents = await self._normalise_all(payload["documents"])
         task = self._models.extract
-        model = MOCK_MODEL if self._mocked else task.model
+        ready = prepared.find(payload["card_slug"], documents)
+        model = ready.read_by if ready else self._free_model or task.model
         key = cache_key([d.sha256 for d in documents], PROMPT_VERSION, model)
         object_key = f"extractions/{key}.json"
 
-        if await self._store.exists(object_key):
+        if ready:
+            result, cost, cache_hit = ready.result, 0, True
+        elif await self._store.exists(object_key):
             result = ExtractionResult.model_validate_json(await self._store.get(object_key))
             await self._log(job["id"], model, cache_hit=True)
             cost, cache_hit = 0, True
@@ -87,7 +91,7 @@ class ExtractHandler:
         out = []
         for d in docs:
             raw = await self._store.get(d["object_key"])
-            text = await asyncio.to_thread(normalise, raw, d["kind"])
+            text = await asyncio.to_thread(normalise, raw, d["kind"], pages_in(d["url"]))
             # Core keeps exactly the text the model saw, for the quote check and the review page.
             await self._core.put_document_text(d["source_document_id"], text)
             out.append(DocumentText(url=d["url"], sha256=d["sha256"], kind=d["kind"], text=text))
@@ -99,8 +103,18 @@ class ExtractHandler:
         system = system_prompt()
         user = user_message(card_slug, documents)
         task = self._models.extract
+        if self._free_model is None:
+            await self._check_budget(len(system) + len(user), task.max_tokens)
+        response = await self._extractor.run(system, user)
+        cost = 0 if self._free_model else self._cost(response)
+        await self._log(job_id, response.model, response=response, cost=cost)
+        if response.result is None:
+            raise PermanentError(response.problem or "no usable answer")
+        return response.result, cost
+
+    async def _check_budget(self, prompt_chars: int, max_tokens: int) -> None:
         spent = await self._core.llm_total_usd(PURPOSE)
-        worst = worst_case_micros(self._models.prices, len(system) + len(user), task.max_tokens)
+        worst = worst_case_micros(self._models.prices, prompt_chars, max_tokens)
         spent_micros = int(spent * 1_000_000)
         if spent_micros + worst > self._budget_micros:
             raise PermanentError(
@@ -108,12 +122,6 @@ class ExtractHandler:
                 f"this call could cost up to ${to_usd(worst)}, "
                 f"limit ${to_usd(self._budget_micros)} (LLM_EXTRACT_BUDGET_USD)"
             )
-        response = await self._extractor.run(system, user)
-        cost = self._cost(response)
-        await self._log(job_id, response.model, response=response, cost=cost)
-        if response.result is None:
-            raise PermanentError(response.problem or "no usable answer")
-        return response.result, cost
 
     def _cost(self, response: LlmResponse) -> int:
         # An unknown model (for example a fallback) is charged at the highest known prices.

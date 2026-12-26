@@ -6,6 +6,18 @@ spring:
   jackson:
     # The public and internal APIs use snake_case JSON, like the rule schema.
     property-naming-strategy: SNAKE_CASE
+  # Sign-in codes by email. SMTP_HOST blank: codes are written to the log instead (localhost only).
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
   data:
     redis:
       url: ${REDIS_URL:redis://localhost:6379}
@@ -28,6 +40,10 @@ spring:
       max-request-size: 11MB
 
 management:
+  health:
+    # A mail server that is down must not mark the whole app as down.
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -44,9 +60,6 @@ pointproof:
     # GOOGLE_CLIENT_ID turns "Sign in with Google" on; blank keeps it off (email codes only).
     jwt-secret: ${JWT_SECRET:}
     google-client-id: ${GOOGLE_CLIENT_ID:}
-    # Localhost interview demo only (infra/demo): this address always gets this code. Never set them on a server.
-    demo-email: ${DEMO_LOGIN_EMAIL:}
-    demo-code: ${DEMO_LOGIN_CODE:}
   chat:
     # F6: the AI service that answers chat turns, and the monthly model-spend cap (same value the AI service stops at).
     ai-service-url: ${AI_SERVICE_URL:http://localhost:8000}

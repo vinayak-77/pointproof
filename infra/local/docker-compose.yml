@@ -1,7 +1,7 @@
-# The whole app on one computer for interviews: ../../demo.sh start
-# Separate from infra/docker-compose.yml (development): its own name, volumes and settings (infra/demo/.env, made by
-# demo.sh), and only the web app is reachable, on localhost.
-name: pointproof-demo
+# The whole app on one computer for interviews: ../../pointproof.sh start
+# Separate from infra/docker-compose.yml (development): its own name, volumes and settings (infra/local/.env, made by
+# pointproof.sh), and only the web app is reachable, on localhost.
+name: pointproof-local
 
 services:
   postgres:
@@ -40,10 +40,10 @@ services:
       retries: 20
 
   core-api:
-    image: pointproof-demo/core-api
+    image: pointproof-local/core-api
     build:
       context: ../..
-      dockerfile: infra/demo/core-api.Dockerfile
+      dockerfile: infra/local/core-api.Dockerfile
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -56,13 +56,14 @@ services:
       SERVICE_TOKEN: ${SERVICE_TOKEN}
       WEB_API_TOKEN: ${WEB_API_TOKEN}
       JWT_SECRET: ${JWT_SECRET}
-      DEMO_LOGIN_EMAIL: ${DEMO_LOGIN_EMAIL}
-      DEMO_LOGIN_CODE: ${DEMO_LOGIN_CODE}
-      # Signing in many times while rehearsing must not lock the demo out.
-      POINTPROOF_AUTH_CODESPEREMAILPERHOUR: "1000"
+      # Sign-in codes by email when these are filled in; otherwise the code goes to this service's log.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # The model is free, so the quota only stops a runaway page.
       CHAT_DAILY_QUOTA: "500"
-      # Replaces the list of real banks: the demo can only register the fictional one.
-      POINTPROOF_ISSUERDOMAINS_0: demo-bank.example
       # A model on a laptop answers more slowly than the API.
       POINTPROOF_CHAT_TIMEOUTSECONDS: "240"
       SPRING_MVC_ASYNC_REQUESTTIMEOUT: 270s
@@ -77,10 +78,10 @@ services:
       retries: 60
 
   ai-service: &ai
-    image: pointproof-demo/ai-service
+    image: pointproof-local/ai-service
     build:
       context: ../..
-      dockerfile: infra/demo/ai-service.Dockerfile
+      dockerfile: infra/local/ai-service.Dockerfile
     environment: &ai-env
       CORE_API_URL: http://core-api:8080
       REDIS_URL: redis://redis:6379
@@ -88,11 +89,10 @@ services:
       RUSTFS_ACCESS_KEY: pointproof
       RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
       SERVICE_TOKEN: ${SERVICE_TOKEN}
-      # mock or local, never live: the demo has no API key and cannot spend money.
-      LLM_MODE: ${LLM_MODE:-mock}
+      # Every AI step uses the free model on this computer. There is no API key here, so nothing can cost money.
+      LLM_MODE: local
       LOCAL_LLM_URL: ${LOCAL_LLM_URL:-http://host.docker.internal:11434}
-      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-qwen3:8b}
-      DEMO_BANK: "true"
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL}
     extra_hosts:
       - host.docker.internal:host-gateway
     depends_on:
@@ -108,35 +108,29 @@ services:
     healthcheck:
       disable: true
 
-  seed:
+  setup:
     <<: *ai
-    command: ["python", "-m", "app.demo.seed"]
+    command: ["python", "-m", "app.local.setup"]
     environment:
       <<: *ai-env
       ADMIN_API_TOKEN: ${ADMIN_API_TOKEN}
-      WEB_API_TOKEN: ${WEB_API_TOKEN}
-      DEMO_LOGIN_EMAIL: ${DEMO_LOGIN_EMAIL}
-      DEMO_LOGIN_CODE: ${DEMO_LOGIN_CODE}
-      DEMO_OUT: /out
-    volumes:
-      - ./out:/out
     profiles: [tools]
     healthcheck:
       disable: true
 
   web:
-    image: pointproof-demo/web
+    image: pointproof-local/web
     build:
       context: ../..
-      dockerfile: infra/demo/web.Dockerfile
+      dockerfile: infra/local/web.Dockerfile
     environment:
       CORE_API_URL: http://core-api:8080
       WEB_API_TOKEN: ${WEB_API_TOKEN}
       ADMIN_API_TOKEN: ${ADMIN_API_TOKEN}
       ADMIN_UI_USER: admin
       ADMIN_UI_PASSWORD: ${ADMIN_UI_PASSWORD}
-      DEMO_LOGIN_EMAIL: ${DEMO_LOGIN_EMAIL}
-      DEMO_LOGIN_CODE: ${DEMO_LOGIN_CODE}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      SIGNIN_CODE_IN_LOG: ${SIGNIN_CODE_IN_LOG}
       LOCAL_HTTP: "true"
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"

@@ -16,6 +16,7 @@ from app.chat.api import agent_factory
 from app.chat.grounding import Evidence, check, numbers, rupees, template
 from app.chat.tools import ToolResult
 from app.extraction.config import get_models
+from app.llm.local import LocalClient
 from app.llm.mock import MockAnthropic, client_for
 from app.main import app
 from app.settings import Settings, get_settings
@@ -349,13 +350,13 @@ def local_settings() -> Settings:
     )
 
 
-def test_local_mode_is_for_chat_only_and_never_gets_the_real_key() -> None:
+def test_local_mode_uses_the_local_model_everywhere_and_never_gets_the_real_key() -> None:
     chat = client_for(local_settings(), "chat")
     assert isinstance(chat, anthropic.AsyncAnthropic)
     assert str(chat.base_url).startswith("http://localhost:11434")
     assert chat.api_key == "local"
     for purpose in ("extract", "statement", "change"):
-        assert isinstance(client_for(local_settings(), purpose), MockAnthropic)
+        assert isinstance(client_for(local_settings(), purpose), LocalClient)
 
 
 def local_agent(core: FakeCore, handler: Any) -> ChatAgent:

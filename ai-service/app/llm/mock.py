@@ -159,13 +159,10 @@ class MockAnthropic:
         return _Stream(self.answer(request))
 
 
-LOCAL_PURPOSES = frozenset({"chat"})
-
-
 def client_for(settings: Any, purpose: str, cap: Any = None) -> Any:
     """The client every LLM feature should use: the mock unless LLM_MODE=live and a key is set.
-    LLM_MODE=local uses a model on this machine for chat only; the other purposes need structured
-    output, which Ollama's Claude-compatible endpoint does not offer, so they keep recordings.
+    LLM_MODE=local uses a free model on this machine for every purpose. Chat needs tools and uses
+    Ollama's Claude-compatible endpoint; the others need structured output (app/llm/local.py).
     In live mode a MonthlyCap (app/llm/cap.py), when given, is checked before every call."""
     if settings.llm_mode == "live":
         if not settings.anthropic_api_key:
@@ -178,7 +175,11 @@ def client_for(settings: Any, purpose: str, cap: Any = None) -> Any:
 
             return CappedClient(client, cap)
         return client
-    if settings.llm_mode == "local" and purpose in LOCAL_PURPOSES:
+    if settings.llm_mode == "local" and purpose != "chat":
+        from app.llm.local import LocalClient
+
+        return LocalClient(settings.local_llm_url, settings.local_llm_model)
+    if settings.llm_mode == "local":
         import anthropic
 
         # Ollama ignores the key, but the SDK needs one. It never sees the real key. No retries: a

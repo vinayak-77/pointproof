@@ -7,9 +7,11 @@ second time. Rows read this way are flagged needs_check so the user looks them o
 
 The model only copies rows. It never computes a reward: core-api's engine does that later.
 
-LLM_MODE=mock answers from fixtures/llm/statement/ (no default recording, so an unknown layout
-fails as "not supported yet" instead of getting made-up rows). LLM_MODE=live spends money and is
-capped by LLM_STATEMENT_BUDGET_USD, all time.
+A row whose amount is not printed on the statement is left out, so an invented row never lands.
+
+LLM_MODE=local reads it on this computer. LLM_MODE=mock answers from fixtures/llm/statement/ (no
+default recording, so an unknown layout fails as "not supported yet"). LLM_MODE=live spends money
+and is capped by LLM_STATEMENT_BUDGET_USD, all time.
 """
 
 import json
@@ -25,7 +27,6 @@ from pydantic import BaseModel, ValidationError
 from app.errors import PermanentError
 from app.extraction.config import ModelsConfig
 from app.extraction.costs import cost_micros, priciest, to_usd, worst_case_micros
-from app.llm.mock import MODEL as MOCK_MODEL
 from app.statements import errors
 from app.statements.errors import StatementProblem
 from app.statements.masking import mask, mask_address_line
@@ -36,6 +37,9 @@ log = logging.getLogger(__name__)
 PURPOSE = "statement"
 LAYOUT = "llm"
 MAX_CHARS = 60_000
+# A long statement is read in parts: small models lose rows in long text, and a model on a laptop
+# has less room.
+PART_CHARS = 12_000
 
 SYSTEM = (
     "You copy the transaction rows out of a credit card statement. The statement is document "
@@ -52,6 +56,9 @@ _LABELS = re.compile(
     r"^\s*(?:name|customer name|card ?holder(?: name)?|primary card ?holder|dear)\s*[:,]?\s*(.+)$",
     re.IGNORECASE,
 )
+
+
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d{1,2})?")
 
 
 class _Row(BaseModel):
@@ -77,6 +84,20 @@ def prepare(pages: list[str]) -> str:
     return mask("\n".join(kept), names)[:MAX_CHARS]
 
 
+def parts(text: str, limit: int = PART_CHARS) -> list[str]:
+    """The text in pieces of at most about `limit` characters, cut only between lines."""
+    out: list[str] = []
+    piece: list[str] = []
+    size = 0
+    for line in text.splitlines():
+        if piece and size + len(line) > limit:
+            out.append("\n".join(piece))
+            piece, size = [], 0
+        piece.append(line)
+        size += len(line) + 1
+    return [*out, "\n".join(piece)]
+
+
 class LlmStatementReader:
     def __init__(
         self,
@@ -84,7 +105,7 @@ class LlmStatementReader:
         core: Any,
         models: ModelsConfig,
         budget_usd: Decimal,
-        mocked: bool,
+        free_model: str | None = None,
         clock: Any = time.monotonic,
     ) -> None:
         if models.statement is None:
@@ -94,13 +115,22 @@ class LlmStatementReader:
         self._models = models
         self._task = models.statement
         self._budget_usd = budget_usd
-        self._mocked = mocked
+        self._free_model = free_model  # mock or a local model: $0, no budget check
         self._clock = clock
 
     async def read(self, pages: list[str], job_id: int) -> ParsedStatement:
-        text = prepare(pages)
+        text = prepare(pages)  # the names found on page 1 are masked on every page
+        answers = [await self._read_part(part, job_id) for part in parts(text)]
+        whole = _Answer(
+            period_start=next((a.period_start for a in answers if a.period_start), None),
+            period_end=next((a.period_end for a in answers if a.period_end), None),
+            transactions=[row for a in answers for row in a.transactions],
+        )
+        return _to_statement(whole, text)
+
+    async def _read_part(self, text: str, job_id: int) -> _Answer:
         user = f"<statement_document>\n{text}\n</statement_document>"
-        if not self._mocked:
+        if not self._free_model:
             await self._check_budget(len(SYSTEM) + len(user))
         started = self._clock()
         try:
@@ -120,8 +150,7 @@ class LlmStatementReader:
         await self._log(job_id, response, int((self._clock() - started) * 1000))
         if response.stop_reason != "end_turn":
             raise StatementProblem(errors.UNSUPPORTED)
-        answer = _answer(response)
-        return _to_statement(answer)
+        return _answer(response)
 
     async def _check_budget(self, prompt_chars: int) -> None:
         spent = await self._core.llm_total_usd(PURPOSE)
@@ -132,12 +161,12 @@ class LlmStatementReader:
 
     async def _log(self, job_id: int, response: Any, latency_ms: int) -> None:
         usage = response.usage
-        model = MOCK_MODEL if self._mocked else getattr(response, "model", self._task.model)
+        model = self._free_model or getattr(response, "model", self._task.model)
         price = self._models.prices.get(model) or priciest(self._models.prices)
         cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0
         cost = (
             0
-            if self._mocked
+            if self._free_model
             else cost_micros(price, usage.input_tokens, usage.output_tokens, cache_read)
         )
         await self._core.post_llm_call(
@@ -172,7 +201,8 @@ def _answer(response: Any) -> _Answer:
         raise StatementProblem(errors.UNSUPPORTED) from None
 
 
-def _to_statement(answer: _Answer) -> ParsedStatement:
+def _to_statement(answer: _Answer, text: str) -> ParsedStatement:
+    printed = {_amount(n) for n in _NUMBER.findall(text)}
     txns: list[Txn] = []
     for row in answer.transactions:
         when = _date(row.date)
@@ -180,6 +210,9 @@ def _to_statement(answer: _Answer) -> ParsedStatement:
         description = mask(row.description.strip())[:200]
         if when is None or amount is None or not description:
             continue  # a row the model could not read cleanly is left out, never guessed
+        if amount not in printed:
+            log.warning("left out a row whose amount is not printed on the statement")
+            continue
         txns.append(
             Txn(
                 line=len(txns) + 1,

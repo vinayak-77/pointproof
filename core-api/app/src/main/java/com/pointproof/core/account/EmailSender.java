@@ -1,6 +1,6 @@
 package com.pointproof.core.account;
 
-/** Sends the sign-in code. Production needs a real provider (F3 D5); until then {@link LoggingEmailSender}. */
+/** Sends the sign-in code: {@link SmtpEmailSender} when SMTP_HOST is set, else {@link LoggingEmailSender}. */
 public interface EmailSender {
 
     void send(String to, String subject, String body);
