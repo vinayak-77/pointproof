@@ -10,7 +10,8 @@ PointProof is a credit card rewards assistant for India. Every reward figure lin
 
 `./pointproof.sh start` runs the whole app on your computer: terms fetched from HDFC's and HSBC's own sites, a free AI model
 on your machine, your own sign-in and statements. It needs Docker and [Ollama](https://ollama.com/download), no API key and no
-payment. Guide: [`docs/run-it.md`](docs/run-it.md).
+payment. Guide: [`docs/run-it.md`](docs/run-it.md). What to test:
+[`docs/demo/test-checklist-real.md`](docs/demo/test-checklist-real.md).
 
 ## Why another rewards app
 

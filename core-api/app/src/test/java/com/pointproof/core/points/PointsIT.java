@@ -88,6 +88,9 @@ class PointsIT {
                 today.plusDays(10)));
         assertThat(cashback.statusCode()).isEqualTo(400);
         assertThat(cashback.body()).contains("this card earns cashback, not points");
+        JsonNode held = Accounts.json(http.get("/api/v1/me/wallet", asha));
+        assertThat(held.get(0).get("earns_points").asBoolean()).isTrue();
+        assertThat(held.get(1).get("earns_points").asBoolean()).isFalse(); // so the wallet offers no points form
 
         jdbc.sql("INSERT INTO card (slug, issuer, name, network) VALUES ('demo-new', 'Demo Bank', 'Demo New', 'visa')")
                 .update();

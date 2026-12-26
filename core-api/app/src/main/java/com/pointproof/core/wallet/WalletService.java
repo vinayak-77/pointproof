@@ -47,7 +47,7 @@ public class WalletService {
 
     public record WalletCard(long id, CardInfo card, String nickname, Integer statementDay, Integer anniversaryMonth,
             Integer anniversaryYear, String preferredRedemption, List<String> redemptionOptions,
-            OffsetDateTime addedAt) {
+            boolean earnsPoints, OffsetDateTime addedAt) {
     }
 
     public record CardInfo(String slug, String name, String issuer, String network, Integer publishedVersion) {
@@ -157,7 +157,13 @@ public class WalletService {
         List<String> options = published.map(p -> redemptionTypes(json.read(p.rules()))).orElse(List.of());
         return new WalletCard(r.id(), new CardInfo(r.slug(), r.name(), r.issuer(), r.network(),
                 published.map(p -> p.version()).orElse(null)), r.nickname(), r.statementDay(),
-                r.anniversaryMonth(), r.anniversaryYear(), r.preferredRedemption(), options, r.createdAt());
+                r.anniversaryMonth(), r.anniversaryYear(), r.preferredRedemption(), options,
+                published.map(p -> earnsPoints(json.read(p.rules()))).orElse(true), r.createdAt());
+    }
+
+    /** False for a cashback card, so the wallet offers no points form that would be refused. */
+    static boolean earnsPoints(JsonNode rules) {
+        return !"cashback".equals(rules.path("reward_unit").asString(""));
     }
 
     static List<String> redemptionTypes(JsonNode rules) {

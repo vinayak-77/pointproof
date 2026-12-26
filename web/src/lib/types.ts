@@ -171,6 +171,8 @@ export type WalletCard = {
   anniversary_year: number | null;
   preferred_redemption: string | null;
   redemption_options: string[];
+  /** False for a cashback card: it has no points to track. */
+  earns_points: boolean;
   added_at: string;
 };
 

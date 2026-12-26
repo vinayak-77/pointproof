@@ -188,3 +188,12 @@ fictional localhost demo of the same day (PR #26). Made by Claude, open for his 
   2. Compare after the extract job was queued. Not chosen: the draft would already exist, or be made and withdrawn.
   3. A `text_sha256` column. Not chosen: the text is stored, so a migration would repeat a fact.
 - **Revisit if:** a bank changes something that matters outside the page's text, such as an image of the fee table.
+
+### D16. A made-up statement for showing, never loaded by the app
+
+- **Area:** docs
+- **Decision:** `docs/demo/sample-statement.pdf` is marked as a sample. A person uploads it like any other file.
+- **Why:** the reading, masking and report are real, and a real statement should not be on a shared screen.
+- **Alternatives considered:**
+  1. Use Vinayak's own statement in demos. Not chosen: it shows real spending to an interviewer.
+  2. Load the report at the first start. Not chosen: a result nobody uploaded is the demo data he asked to remove.

@@ -12,6 +12,7 @@ const card = (over: Partial<WalletCard>): WalletCard => ({
   anniversary_year: null,
   preferred_redemption: null,
   redemption_options: ["statement_credit"],
+  earns_points: true,
   added_at: "2026-12-17T00:00:00Z",
   ...over,
 });

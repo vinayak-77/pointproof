@@ -140,3 +140,11 @@ found the first time every service ran together.
 - **Resolution:** the worker also sends a hash of the readable text, and core-api treats equal text as unchanged
   ([D15](../decisions/REAL-local.md)). A later real fetch brought a third copy and was reported as unchanged.
 - **Lesson:** decide what "changed" means to the person who has to act on it, not to the file.
+
+### C13. The wallet offered a form that could never work
+
+- **Problem:** walking the app with real cards, Live+ (cashback) showed "Add points". Saving gave "This card earns cashback, not points" with the field name `wallet_card_id` on screen.
+- **Why it was hard to see:** the rule was tested in core-api, and the browser tests only ever added points to a points card.
+- **What was tried:** the first idea was a clearer message, but the form itself was the fault.
+- **Resolution:** the wallet card now says whether it earns points (F10 D6), with a Java test and a browser test.
+- **Lesson:** a test plan walked by hand on real data finds what tests per feature miss.

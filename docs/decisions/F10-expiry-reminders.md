@@ -61,3 +61,13 @@ Written while building F10 on 2026-12-17, stacked on F8 (it sends through F8's n
 - **Alternatives considered:**
   1. A separate points page. Not chosen: the roadmap flow starts "on a wallet card".
   2. Show every redemption's value per lot. Not chosen: crowds the 360px layout; the reminder lists them.
+
+### D6. A cashback card shows no points section
+
+- **Area:** backend, frontend
+- **Decision:** each wallet card carries `earns_points`, read from the published rules' `reward_unit`. The wallet hides
+  "Points and expiry" when it is false and no points are stored. A card without verified rules still shows it.
+- **Why:** walking the app with real cards, Live+ offered "Add points" and then refused them, with a field name on screen.
+- **Alternatives considered:**
+  1. Only a clearer refusal. Not chosen: a form that can never succeed should not be there.
+  2. Decide in the web app from the redemption options. Not chosen: C1 shows only `reward_unit` says what a card earns.

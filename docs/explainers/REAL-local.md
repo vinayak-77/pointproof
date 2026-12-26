@@ -1,7 +1,8 @@
 # PointProof for real on one computer: how it works
 
 Built 2026-12-26. Decisions: [`REAL-local.md`](../decisions/REAL-local.md). Challenges:
-[`REAL-local.md`](../challenges/REAL-local.md). How to run it: [`run-it.md`](../run-it.md).
+[`REAL-local.md`](../challenges/REAL-local.md). How to run it: [`run-it.md`](../run-it.md). How to show it:
+[`demo-guide.md`](../demo/demo-guide.md).
 
 | Bundle | Question it answers | Where |
 | --- | --- | --- |
@@ -172,8 +173,9 @@ hidden HTML is not (D15).
 | `statements.spec.ts` | the report appears without a reload |
 
 These run in CI with made-up data and no model. The whole app was also run by hand on 2026-12-26 with the banks' real pages
-and the real model: review, publish, sign-in, wallet, best card, statement and chat. Not tested: Docker Desktop on a Mac,
-a real Gmail account, and a real person's statement.
+and the real model: review, publish, sign-in, wallet, best card, statement and chat. On an M4 Mac with 16 GB it builds in
+about 80 seconds and starts in 37, and both cards' terms are fetched and read. Not tested: a real Gmail account and a real
+person's statement. What to try by hand: [test checklist](../demo/test-checklist-real.md).
 
 ## Interview questions
 
