@@ -17,6 +17,11 @@ spring:
     password: ${POSTGRES_PASSWORD}
   jpa:
     open-in-view: false
+  servlet:
+    multipart:
+      # F7: statements are PDFs up to 10 MB.
+      max-file-size: 10MB
+      max-request-size: 11MB
 
 management:
   endpoints:
@@ -35,3 +40,9 @@ pointproof:
     # GOOGLE_CLIENT_ID turns "Sign in with Google" on; blank keeps it off (email codes only).
     jwt-secret: ${JWT_SECRET:}
     google-client-id: ${GOOGLE_CLIENT_ID:}
+  statements:
+    # F7: where uploaded statements are kept until parsed (S3 API; RustFS locally). Same bucket as the AI service.
+    object-store-url: ${OBJECT_STORE_URL:http://localhost:9000}
+    access-key: ${RUSTFS_ACCESS_KEY:}
+    secret-key: ${RUSTFS_SECRET_KEY:}
+    bucket: ${BUCKET:pointproof}

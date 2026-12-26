@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     # Hard stop for extraction spend, all time (F2 D11).
     # Prepaid credit with auto-reload off is the second stop.
     llm_extract_budget_usd: Decimal = Decimal("5")
+    # F7: all-time cap for reading statements of unknown layouts with the model (live mode only).
+    llm_statement_budget_usd: Decimal = Decimal("1")
     anthropic_api_key: str = ""
     # "mock" (default) answers every model call from recorded files and costs nothing;
     # "live" calls the Claude API and needs ANTHROPIC_API_KEY.

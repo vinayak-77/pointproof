@@ -10,6 +10,9 @@ from app.fetch.fetcher import Fetcher, new_client
 from app.fetch.handler import FetchHandler
 from app.fetch.politeness import Politeness
 from app.llm.mock import MockAnthropic, client_for
+from app.statements.handler import StatementHandler
+from app.statements.llm_reader import PURPOSE as STATEMENT_PURPOSE
+from app.statements.llm_reader import LlmStatementReader
 
 
 class _NoApiKey:
@@ -39,4 +42,20 @@ def build_pipeline_handlers(settings: Any, core: Any, store: Any, redis: Any) ->
         settings.llm_extract_budget_usd,
         mocked=isinstance(client, MockAnthropic),
     )
-    return {"fetch": FetchHandler(fetcher, store, core), "extract": extract}
+    statement = StatementHandler(core, store, redis, _statement_reader(settings, core, models))
+    return {"fetch": FetchHandler(fetcher, store, core), "extract": extract, "statement": statement}
+
+
+def _statement_reader(settings: Any, core: Any, models: Any) -> LlmStatementReader | None:
+    """The model fallback for unknown layouts. Off in live mode without a key (known layouts
+    still work); in mock mode it answers only from fixtures/llm/statement/."""
+    if settings.llm_mode == "live" and not settings.anthropic_api_key:
+        return None
+    client = client_for(settings, STATEMENT_PURPOSE)
+    return LlmStatementReader(
+        client,
+        core,
+        models,
+        settings.llm_statement_budget_usd,
+        mocked=isinstance(client, MockAnthropic),
+    )

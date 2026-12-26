@@ -46,6 +46,7 @@ export async function clearSession() {
 }
 
 /** Calls a /api/v1/me endpoint as the signed-in user; sends them to sign in when there is no valid session. */
+/** {@code body} is sent as JSON, or as multipart when it is FormData (statement uploads, F7). */
 export async function userCore<T>(path: string, init: { method?: string; body?: unknown } = {}, next = "/wallet"): Promise<T> {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) redirect(`/signin?next=${encodeURIComponent(next)}`);
@@ -55,9 +56,9 @@ export async function userCore<T>(path: string, init: { method?: string; body?: 
       method: init.method ?? "GET",
       headers: {
         Authorization: `Bearer ${token}`,
-        ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(init.body === undefined || init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.body === undefined ? undefined : init.body instanceof FormData ? init.body : JSON.stringify(init.body),
       cache: "no-store",
     });
   } catch {

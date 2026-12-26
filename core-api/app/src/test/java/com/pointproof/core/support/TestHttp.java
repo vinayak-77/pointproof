@@ -42,6 +42,11 @@ public final class TestHttp {
                 .PUT(HttpRequest.BodyPublishers.ofString(json)).build());
     }
 
+    public HttpResponse<String> patch(String path, String token, String json) {
+        return send(base(path, token).header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(json)).build());
+    }
+
     public HttpResponse<String> delete(String path, String token) {
         return send(base(path, token).DELETE().build());
     }

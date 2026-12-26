@@ -7,6 +7,7 @@
 //   node e2e/screenshots.mjs ../docs/screenshots/f10 f10
 //   node e2e/screenshots.mjs ../docs/screenshots/f11 f11
 //   node e2e/screenshots.mjs ../docs/screenshots/f12 f12
+//   node e2e/screenshots.mjs ../docs/screenshots/f7 f7
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
@@ -42,7 +43,7 @@ const f3 = [
   { name: "account", path: "/account" },
   { name: "ask", path: "/ask" },
 ];
-const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" || set === "f11" || set === "f12" ? [] : f2;
+const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" || set === "f11" || set === "f12" || set === "f7" ? [] : f2;
 const MOCK = process.env.MOCK_URL ?? "http://localhost:4010";
 
 async function signIn(page, email) {
@@ -182,6 +183,37 @@ async function f12Screens(page, suffix) {
   await shot("verdict");
 }
 
+// F7: statements list, upload error, report, and a statement that could not be opened.
+async function f7Screens(page, suffix) {
+  const shot = (name) => page.screenshot({ path: `${out}/${name}-${suffix}.png`, fullPage: true });
+  const pdf = (name, text = "%PDF-1.4\n") => ({ name, mimeType: "application/pdf", buffer: Buffer.from(text) });
+  await page.goto(base + "/statements", { waitUntil: "networkidle" });
+  await shot("no-card");
+  await page.goto(base + "/wallet/add", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Add Demo Bank Gold" }).click();
+  await page.waitForURL(/\/wallet$/);
+  await page.goto(base + "/statements", { waitUntil: "networkidle" });
+  await shot("empty");
+  await page.getByLabel("Statement PDF, up to 10 MB").setInputFiles(pdf("notes.pdf", "not a pdf"));
+  await page.getByRole("button", { name: "Upload statement" }).click();
+  await page.getByText("file: choose a PDF statement").waitFor();
+  await shot("upload-refused");
+  await page.getByLabel("Statement PDF, up to 10 MB").setInputFiles(pdf("locked.pdf"));
+  await page.getByRole("button", { name: "Upload statement" }).click();
+  await page.waitForURL(/\/statements\/\d+$/);
+  await page.getByText("The PDF password is wrong.").waitFor();
+  await shot("failed");
+  await page.goto(base + "/statements", { waitUntil: "networkidle" });
+  await page.getByLabel("Statement PDF, up to 10 MB").setInputFiles(pdf("other-bank.pdf"));
+  await page.getByRole("button", { name: "Upload statement" }).click();
+  await page.waitForURL(/\/statements\/\d+$/);
+  await page.getByText("Where the difference is").waitFor();
+  await page.waitForLoadState("networkidle");
+  await shot("report");
+  await page.goto(base + "/statements", { waitUntil: "networkidle" });
+  await shot("list");
+}
+
 const browser = await chromium.launch();
 for (const scheme of ["light", "dark"]) {
   for (const width of [360, 1280]) {
@@ -213,6 +245,11 @@ for (const scheme of ["light", "dark"]) {
       await page.request.get(`${MOCK}/__reset`);
       await signIn(page, `screens-${scheme}-${width}@example.com`);
       await f11Screens(page, `${width}-${scheme}`);
+    }
+    if (set === "f7") {
+      await page.request.get(`${MOCK}/__reset`);
+      await signIn(page, `screens-${scheme}-${width}@example.com`);
+      await f7Screens(page, `${width}-${scheme}`);
     }
     if (set === "f12") {
       await page.request.get(`${MOCK}/__reset`);

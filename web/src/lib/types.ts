@@ -358,3 +358,50 @@ export type Verdict = {
   disclaimer: string;
   message: string | null;
 };
+
+// F7: statements. Every figure in a report comes from core's engine, the gaps too.
+export type StatementCard = { wallet_card_id: number; slug: string; name: string; issuer: string };
+
+export type StatementSummary = {
+  id: number;
+  card: StatementCard;
+  status: "parsing" | "ready" | "failed";
+  layout: string | null;
+  needs_check: boolean;
+  period_start: string | null;
+  period_end: string | null;
+  transactions: number;
+  error: string | null;
+  file_deleted: boolean;
+  created_at: string;
+};
+
+export type StatementTxn = {
+  id: number;
+  line: number;
+  date: string;
+  description: string;
+  merchant: string | null;
+  amount: number;
+  kind: "debit" | "credit";
+  category: string | null;
+  category_source: "dictionary" | "admin" | "llm" | "unknown" | "user";
+  international: boolean;
+};
+
+export type StatementDetail = { statement: StatementSummary; transactions: StatementTxn[] };
+
+export type StatementReport = {
+  statement_id: number;
+  card: StatementCard;
+  spent: number | null;
+  earned: number | null;
+  best_possible: number | null;
+  gap: number | null;
+  summary: string | null;
+  categories: { category: string; spent: number; earned: number; best: number; gap: number; best_card: string }[];
+  cards: { wallet_card_id: number; name: string; total: number }[];
+  lines: { txn_id: number; earned: number; best: number; best_card: string }[];
+  notes: string[];
+  message: string | null;
+};

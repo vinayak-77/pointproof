@@ -16,7 +16,8 @@ import com.pointproof.core.support.Json;
 /**
  * Hard-deletes accounts soft-deleted more than {@code deletionGraceDays} ago (F3-S4): notifications, points lots, spends, wallet cards, refresh tokens,
  * sign-in codes and the account row, then writes one {@code account_deletion_log} row per account (no email).
- * Later features add their tables here (statements in F7 also remove their stored objects).
+ * Later features add their tables here. Statements (F7) cascade to their transactions; their PDFs are already
+ * gone (deleted after parsing, and by the store's one-day expiry).
  */
 @Component
 public class AccountPurge {
@@ -48,6 +49,7 @@ public class AccountPurge {
         for (Due user : due) {
             Map<String, Integer> rows = new LinkedHashMap<>();
             rows.put("notification", delete("DELETE FROM notification WHERE user_id = :id", user.id()));
+            rows.put("statement", delete("DELETE FROM statement WHERE user_id = :id", user.id()));
             rows.put("spend_profile", delete("DELETE FROM spend_profile WHERE user_id = :id", user.id()));
             rows.put("points_lot", delete("DELETE FROM points_lot WHERE user_id = :id", user.id()));
             rows.put("spend", delete("DELETE FROM spend WHERE user_id = :id", user.id()));

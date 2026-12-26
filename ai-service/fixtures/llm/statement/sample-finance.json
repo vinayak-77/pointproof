@@ -1,0 +1,15 @@
+{
+  "_note": "Hand-written answer for the synthetic SAMPLE FINANCE statement in tests/test_statements.py. Not model output. There is deliberately no default.json here: an unknown layout must fail as unsupported, never get made-up rows.",
+  "match": "SAMPLE FINANCE CARD STATEMENT",
+  "stop_reason": "end_turn",
+  "output": {
+    "period_start": "2026-11-01",
+    "period_end": "2026-11-30",
+    "transactions": [
+      {"date": "2026-11-04", "description": "ZOMATO ORDER", "amount": "640.00", "kind": "debit", "international": false},
+      {"date": "2026-11-09", "description": "BIGBASKET", "amount": "2,150.75", "kind": "debit", "international": false},
+      {"date": "2026-11-15", "description": "PAYMENT THANK YOU", "amount": "3000.00", "kind": "credit", "international": false},
+      {"date": "2026-11-20", "description": "UNREADABLE ROW", "amount": "-12", "kind": "debit", "international": false}
+    ]
+  }
+}

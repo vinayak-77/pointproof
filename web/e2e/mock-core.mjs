@@ -114,11 +114,13 @@ let spends = []; // {id, userId, wallet_card_id, ...}
 let inbox = []; // {id, userId, type, title, body, link, created_at, read_at}
 let lots = []; // {id, userId, wallet_card_id, points, expires_on} (F10)
 let profiles = new Map(); // userId -> questionnaire (F12)
+let statements = []; // {userId, summary, transactions} (F7)
 
 function resetAccounts() {
   spends = [];
   lots = [];
   profiles = new Map();
+  statements = [];
   inbox = [];
   users = new Map(); codes = new Map(); refreshTokens = new Map(); wallets = new Map();
   accessTtl = 900; refreshCount = 0; nextId = 1;
@@ -198,6 +200,7 @@ async function meApi(req, res, path) {
     return send(res, 204);
   }
   if (path === "/api/v1/me/wallet" && req.method === "GET") return send(res, 200, wallet);
+  if (path.startsWith("/api/v1/me/statements")) return statementsApi(req, res, path, user, wallet);
   if (path === "/api/v1/me/wallet" && req.method === "POST") {
     const body = await readBody(req);
     const c = catalogue.find((x) => x.slug === body?.card_slug);
@@ -350,6 +353,95 @@ async function publicApi(req, res, path, url) {
     return send(res, 202, { report_id: id });
   }
   return send(res, 404, { error: "not found", details: [path] });
+}
+
+// F7: statements. Upload reads the multipart body as raw text: a file named locked*.pdf fails like a wrong
+// password, a file without the PDF header is refused like core refuses it, anything else is read at once (core reads
+// it in a background job). The transactions and report are canned in core's shape; the real figures come from the
+// engine and are tested in core's StatementsIT.
+async function statementsApi(req, res, path, user, wallet) {
+  const mine = statements.filter((x) => x.userId === user.id);
+  if (path === "/api/v1/me/statements" && req.method === "GET") {
+    return send(res, 200, [...mine].reverse().map((x) => x.summary));
+  }
+  if (path === "/api/v1/me/statements" && req.method === "POST") {
+    let raw = "";
+    for await (const chunk of req) raw += chunk.toString("latin1");
+    const field = (name) => raw.match(new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)`))?.[1] ?? "";
+    const fileName = raw.match(/name="file"; filename="([^"]*)"/)?.[1] ?? "";
+    const w = wallet.find((c) => String(c.id) === field("wallet_card_id"));
+    const problems = [];
+    if (!w) problems.push("wallet_card_id: a card in your wallet");
+    if (!fileName || !raw.includes("%PDF-")) problems.push("file: choose a PDF statement");
+    if (problems.length) return send(res, 400, { error: "this statement cannot be uploaded", details: problems });
+    const id = nextId++;
+    const card = { wallet_card_id: w.id, slug: w.card.slug, name: w.card.name, issuer: w.card.issuer };
+    const failed = fileName.startsWith("locked");
+    const summary = {
+      id, card, status: failed ? "failed" : "ready", layout: failed ? null : "demo-bank", needs_check: fileName.startsWith("other"),
+      period_start: failed ? null : "2026-11-01", period_end: failed ? null : "2026-11-30",
+      transactions: failed ? 0 : 4, error: failed ? "The PDF password is wrong. Upload the statement again with the right password." : null,
+      file_deleted: true, created_at: "2026-12-15T09:30:00Z",
+    };
+    const t = (n, date, description, amount, kind, category, international = false) => ({
+      id: id * 100 + n, line: n, date, description, merchant: kind === "debit" ? description.split(" ")[0].toLowerCase() : null,
+      amount, kind, category, category_source: category ? "dictionary" : "unknown", international,
+    });
+    const transactions = failed ? [] : [
+      t(1, "2026-11-03", "SWIGGY BENGALURU", 450, "debit", "food_delivery"),
+      t(2, "2026-11-05", "AMAZON PAY INDIA", 1500, "debit", "online_shopping"),
+      t(3, "2026-11-10", "PAYMENT RECEIVED THANK YOU", 5000, "credit", null),
+      t(4, "2026-11-12", "FOREX AIRBNB USD", 2300.5, "debit", "hotels", true),
+    ];
+    statements.push({ userId: user.id, summary, transactions });
+    return send(res, 201, summary);
+  }
+  const m = path.match(/^\/api\/v1\/me\/statements\/(\d+)(\/report|\/transactions\/(\d+))?$/);
+  const st = m && mine.find((x) => x.summary.id === Number(m[1]));
+  if (!st) return send(res, 404, { error: "statement not found", details: [] });
+  if (!m[2] && req.method === "GET") return send(res, 200, { statement: st.summary, transactions: st.transactions });
+  if (m[2] === "/report" && req.method === "GET") return send(res, 200, statementReport(st));
+  if (m[3] && req.method === "PATCH") {
+    const body = await readBody(req);
+    const txn = st.transactions.find((x) => x.id === Number(m[3]));
+    if (!txn) return send(res, 404, { error: "transaction not found", details: [] });
+    if (!body?.category) return send(res, 400, { error: "this category is not valid", details: ["category: required"] });
+    Object.assign(txn, { category: body.category, category_source: "user" });
+    return send(res, 200, txn);
+  }
+  return send(res, 405, { error: "method not allowed", details: [] });
+}
+
+function statementReport(st) {
+  const s = st.summary;
+  const notes = [
+    "Each purchase is worked out with the card's current verified rules.",
+    "Welcome offers, joining fees and lounge visits are not counted.",
+  ];
+  const base = { statement_id: s.id, card: s.card, notes };
+  if (s.status !== "ready") {
+    return { ...base, spent: null, earned: null, best_possible: null, gap: null, summary: null, categories: [], cards: [], lines: [],
+      message: "The report is ready once the statement has been read." };
+  }
+  return {
+    ...base, spent: 4250.5, earned: 22.4, best_possible: 42.0, gap: 19.6,
+    summary: `${s.card.name} earned \u20b922.40. Using your best card for each purchase would have earned \u20b942.00, \u20b919.60 more.`,
+    categories: [
+      { category: "hotels", spent: 2300.5, earned: 12.0, best: 22.5, gap: 10.5, best_card: "Demo Cashback" },
+      { category: "online_shopping", spent: 1500, earned: 8.0, best: 15.0, gap: 7.0, best_card: "Demo Cashback" },
+      { category: "food_delivery", spent: 450, earned: 2.4, best: 4.5, gap: 2.1, best_card: "Demo Cashback" },
+    ],
+    cards: [
+      { wallet_card_id: s.card.wallet_card_id, name: s.card.name, total: 22.4 },
+      { wallet_card_id: 0, name: "Demo Cashback", total: 42.0 },
+    ],
+    lines: [
+      { txn_id: s.id * 100 + 1, earned: 2.4, best: 4.5, best_card: "Demo Cashback" },
+      { txn_id: s.id * 100 + 2, earned: 8.0, best: 15.0, best_card: "Demo Cashback" },
+      { txn_id: s.id * 100 + 4, earned: 12.0, best: 22.5, best_card: "Demo Cashback" },
+    ],
+    message: null,
+  };
 }
 
 function send(res, code, body) {
