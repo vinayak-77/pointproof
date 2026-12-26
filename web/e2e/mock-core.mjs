@@ -275,6 +275,11 @@ async function meApi(req, res, path) {
     lots.splice(at, 1);
     return send(res, 204);
   }
+  // F11: targets. Stands in for core, which replays recorded spends through the engine; here Gold has fixed
+  // progress (₹1,00,000 recorded) and its card-year targets wait for the anniversary, like the real answer.
+  if (path === "/api/v1/me/targets" && req.method === "GET") {
+    return send(res, 200, wallet.map((w) => targetsFor(w)));
+  }
   const m = path.match(/^\/api\/v1\/me\/wallet\/(\d+)$/);
   if (m) {
     const at = wallet.findIndex((w) => w.id === Number(m[1]));
@@ -503,3 +508,37 @@ createServer(async (req, res) => {
   if (path === "/admin/jobs/12/retry") return send(res, 200, { id: 12, status: "queued" });
   return send(res, 404, { error: "not found", details: [path] });
 }).listen(PORT, () => console.log(`mock core-api on ${PORT}`));
+
+// F11 mock answer for one wallet card.
+function targetsFor(w) {
+  const card = { slug: w.card.slug, name: w.card.name, issuer: w.card.issuer };
+  if (w.card.slug !== "demo-bank-gold") {
+    return { wallet_card_id: w.id, card, nickname: w.nickname, targets: [],
+      message: "This card's rules are not verified yet, so PointProof cannot track its targets." };
+  }
+  const blocked = "Set your card anniversary to track this.";
+  const hasYear = w.anniversary_month != null;
+  const quarter = { key: "quarter-1-5l", kind: "milestone", label: "₹1,50,000 this quarter", rule_key: "quarter-1-5l",
+    threshold: 150000, spent: 100000, remaining: 50000, percent: 66, reached: false, period_start: "2026-10-01",
+    deadline: "2026-12-31", days_left: 16, reward: "Demo Travel voucher worth ₹1,500", reward_value: 1500,
+    worth: { amount: 50000, here: 1766.4, fee_saved: 0, other_card: "Demo Cashback", other: 500, difference: 1266.4,
+      text: "Moving ₹50,000 of your usual spending here earns ₹1,266.40 more than Demo Cashback." }, blocked: null };
+  const annual = hasYear
+    ? { key: "annual-5l", kind: "milestone", label: "₹5,00,000 this card year", rule_key: "annual-5l", threshold: 500000,
+      spent: 500000, remaining: 0, percent: 100, reached: true, period_start: "2026-04-01", deadline: "2027-03-31",
+      days_left: 106, reward: "10,000 bonus points", reward_value: 2000, worth: null, blocked: null }
+    : { key: "annual-5l", kind: "milestone", label: "₹5,00,000 this card year", rule_key: "annual-5l", threshold: 500000,
+      spent: null, remaining: null, percent: 0, reached: false, period_start: null, deadline: null, days_left: null,
+      reward: "10,000 bonus points", reward_value: 2000, worth: null, blocked };
+  const waiver = hasYear
+    ? { key: "fee-waiver", kind: "fee_waiver", label: "Annual fee waiver at ₹3,00,000 a card year", rule_key: "fees",
+      threshold: 300000, spent: 245000, remaining: 55000, percent: 81, reached: false, period_start: "2026-04-01",
+      deadline: "2027-03-31", days_left: 106, reward: "the next annual fee of ₹2,500 waived", reward_value: 2500,
+      worth: { amount: 55000, here: 293.2, fee_saved: 2500, other_card: "Demo Cashback", other: 550, difference: 2243.2,
+        text: "Moving ₹55,000 of your usual spending here earns ₹2,243.20 more than Demo Cashback, counting the ₹2,500 fee waived." },
+      blocked: null }
+    : { key: "fee-waiver", kind: "fee_waiver", label: "Annual fee waiver at ₹3,00,000 a card year", rule_key: "fees",
+      threshold: 300000, spent: null, remaining: null, percent: 0, reached: false, period_start: null, deadline: null,
+      days_left: null, reward: "the next annual fee of ₹2,500 waived", reward_value: 2500, worth: null, blocked };
+  return { wallet_card_id: w.id, card, nickname: w.nickname, targets: [annual, quarter, waiver], message: null };
+}

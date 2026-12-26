@@ -289,6 +289,17 @@ public final class RewardsEngine {
     }
 
     /**
+     * Whether a purchase counts towards milestones and the annual fee waiver: true unless an exclusion that removes
+     * spend from milestones matches it. The fee waiver uses the same rule because the schema has no waiver-only
+     * exclusion (F11 D2).
+     */
+    public boolean countsTowardsMilestones(RuleSet rules, Purchase purchase) {
+        Objects.requireNonNull(rules, "rules");
+        Objects.requireNonNull(purchase, "purchase");
+        return firstExclusion(rules, purchase, ExclusionScope.MILESTONES) == null;
+    }
+
+    /**
      * What {@code points} are worth through each of the card's redemptions, best value first (ties by the order the
      * card lists them). Used for points already held, such as a lot about to expire (F10). Same rounding as
      * {@link RewardResult#valueByRedemption()}.

@@ -40,7 +40,7 @@ const f3 = [
   { name: "account", path: "/account" },
   { name: "ask", path: "/ask" },
 ];
-const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" ? [] : f2;
+const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" || set === "f8" || set === "f10" || set === "f11" ? [] : f2;
 const MOCK = process.env.MOCK_URL ?? "http://localhost:4010";
 
 async function signIn(page, email) {
@@ -137,6 +137,23 @@ async function f10Screens(page, suffix, email) {
   await shot("points-reminder");
 }
 
+// F11: targets on a wallet card, before and after the anniversary is set.
+async function f11Screens(page, suffix) {
+  const shot = (name) => page.screenshot({ path: `${out}/${name}-${suffix}.png`, fullPage: true });
+  await page.goto(base + "/wallet/add", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Add Demo Bank Gold" }).click();
+  await page.waitForURL(/\/wallet$/);
+  await page.waitForLoadState("networkidle");
+  await shot("targets-no-anniversary");
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByLabel("Anniversary month").selectOption("4");
+  await page.getByLabel("Anniversary year").fill("2025");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByText("counting the ₹2,500 fee waived").waitFor();
+  await page.waitForLoadState("networkidle");
+  await shot("targets");
+}
+
 const browser = await chromium.launch();
 for (const scheme of ["light", "dark"]) {
   for (const width of [360, 1280]) {
@@ -163,6 +180,11 @@ for (const scheme of ["light", "dark"]) {
       await page.request.get(`${MOCK}/__reset`);
       await signIn(page, email);
       await f10Screens(page, `${width}-${scheme}`, email);
+    }
+    if (set === "f11") {
+      await page.request.get(`${MOCK}/__reset`);
+      await signIn(page, `screens-${scheme}-${width}@example.com`);
+      await f11Screens(page, `${width}-${scheme}`);
     }
     if (set === "f3") {
       await page.request.get(`${MOCK}/__reset`);

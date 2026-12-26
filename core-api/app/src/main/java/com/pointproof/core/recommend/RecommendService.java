@@ -227,7 +227,7 @@ public class RecommendService {
      * The user's preferred redemption type when the card has it; otherwise the first cash-like option (cashback or
      * statement credit), which needs no booking; otherwise the first listed.
      */
-    static Redemption pickRedemption(RuleSet rules, String preferredType) {
+    public static Redemption pickRedemption(RuleSet rules, String preferredType) {
         if (rules.redemption().isEmpty()) {
             return null;
         }

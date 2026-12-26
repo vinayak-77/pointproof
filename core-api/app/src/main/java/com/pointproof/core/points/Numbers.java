@@ -1,12 +1,12 @@
 package com.pointproof.core.points;
 
 /** Whole numbers with Indian digit grouping ("12,34,567"), for server-written sentences. */
-final class Numbers {
+public final class Numbers {
 
     private Numbers() {
     }
 
-    static String group(long n) {
+    public static String group(long n) {
         String digits = Long.toString(Math.abs(n));
         StringBuilder out = new StringBuilder();
         if (digits.length() <= 3) {
