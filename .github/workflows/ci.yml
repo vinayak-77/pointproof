@@ -101,3 +101,22 @@ jobs:
 
       - name: Browser smoke test
         run: npm run e2e
+
+  local-app:
+    name: local-app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # What pointproof.sh runs, without the AI model and without fetching from the banks.
+      - name: Build the images
+        run: ./pointproof.sh build
+
+      - name: Every service starts and is healthy
+        env:
+          LOCAL_LLM_MODEL: none
+        run: docker compose --env-file infra/local/.env -f infra/local/docker-compose.yml up -d --wait
+
+      - name: Sign-in page answers
+        run: curl -fsS http://localhost:3000/signin | grep -q PointProof
