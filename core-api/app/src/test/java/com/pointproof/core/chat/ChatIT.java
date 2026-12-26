@@ -70,6 +70,11 @@ class ChatIT {
 
     static void turn(com.sun.net.httpserver.HttpExchange exchange) throws IOException {
         {
+                if (exchange.getRequestHeaders().containsKey("Upgrade")) {
+                    // What uvicorn does with an HTTP/2 upgrade request that has a body.
+                    exchange.sendResponseHeaders(400, -1);
+                    return;
+                }
                 AI_REQUESTS.add(exchange.getRequestHeaders().getFirst("Authorization") + " "
                         + new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 byte[] body = """

@@ -11,7 +11,8 @@ One turn:
    screen (F6 D2).
 4. Store the answer in core-api, then send it.
 
-LLM_MODE=mock plays recorded turns from fixtures/llm/chat/ at $0. LLM_MODE=live spends money
+LLM_MODE=mock plays recorded turns from fixtures/llm/chat/ at $0. LLM_MODE=local asks a free model
+on this machine (Ollama) and is logged at $0; the same checks apply. LLM_MODE=live spends money
 within LLM_MONTHLY_CAP_USD (the client is wrapped by the monthly stop) and the per-user quota.
 """
 
@@ -21,6 +22,8 @@ import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
+
+import anthropic
 
 from app.chat.grounding import Checked, Evidence, check, template
 from app.chat.prompt import DECLINE, REGENERATE, SYSTEM
@@ -65,12 +68,20 @@ def _text(response: Any) -> str:
 
 
 class ChatAgent:
-    def __init__(self, client: Any, core: Any, models: ModelsConfig, mocked: bool) -> None:
+    def __init__(
+        self,
+        client: Any,
+        core: Any,
+        models: ModelsConfig,
+        mocked: bool,
+        local_model: str | None = None,
+    ) -> None:
         self._client = client
         self._core = core
         self._models = models
         self._task = models.chat
         self._mocked = mocked
+        self._local_model = local_model
 
     async def aclose(self) -> None:
         close = getattr(self._core, "aclose", None)
@@ -192,28 +203,50 @@ class ChatAgent:
         if self._client is None or self._task is None:
             raise PermanentError("chat has no model (LLM_MODE=live without ANTHROPIC_API_KEY)")
         started = time.monotonic()
-        response = await self._client.messages.create(
-            model=self._task.model,
-            max_tokens=self._task.max_tokens,
-            output_config={"effort": self._task.effort},
-            # Tools render before the system prompt, so this one breakpoint caches both (F6-S4).
-            system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
-            tools=TOOLS,
-            messages=messages,
-        )
+        try:
+            response = await self._client.messages.create(
+                max_tokens=self._task.max_tokens,
+                tools=TOOLS,
+                messages=messages,
+                **self._model_options(),
+            )
+        except anthropic.APIConnectionError as e:  # includes timeouts
+            raise RetryableError(f"model unreachable: {type(e).__name__}") from e
+        except anthropic.APIStatusError as e:
+            raise PermanentError(f"model answered {e.status_code}: {e.message}") from e
         await self._log(response, int((time.monotonic() - started) * 1000))
         return response
+
+    def _model_options(self) -> dict[str, Any]:
+        assert self._task is not None
+        if self._local_model:
+            # A small local model answers in seconds without thinking. Ollama has no prompt caching.
+            return {
+                "model": self._local_model,
+                "thinking": {"type": "disabled"},
+                "system": SYSTEM,
+            }
+        return {
+            "model": self._task.model,
+            "output_config": {"effort": self._task.effort},
+            # Tools render before the system prompt, so this one breakpoint caches both (F6-S4).
+            "system": [{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
+        }
 
     async def _log(self, response: Any, latency_ms: int) -> None:
         assert self._task is not None
         usage = response.usage
-        model = MOCK_MODEL if self._mocked else getattr(response, "model", self._task.model)
+        free = self._mocked or self._local_model is not None
+        if self._mocked:
+            model = MOCK_MODEL
+        elif self._local_model:
+            model = f"local/{self._local_model}"
+        else:
+            model = getattr(response, "model", self._task.model)
         price = self._models.prices.get(model) or priciest(self._models.prices)
         cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0
         cost = (
-            0
-            if self._mocked
-            else cost_micros(price, usage.input_tokens, usage.output_tokens, cache_read)
+            0 if free else cost_micros(price, usage.input_tokens, usage.output_tokens, cache_read)
         )
         try:
             await self._core.post_llm_call(

@@ -30,7 +30,9 @@ public class AiTurnRelay {
     private static final Logger log = LoggerFactory.getLogger(AiTurnRelay.class);
     static final String UNAVAILABLE = "The assistant is not available right now. The best-card form still works.";
 
-    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    /** HTTP/1.1 on purpose: Java's default first asks to upgrade to HTTP/2, and uvicorn answers that with 400. */
+    private final HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(5)).build();
     private final ChatProperties properties;
     private final SecurityProperties security;
     private final ChatService chats;

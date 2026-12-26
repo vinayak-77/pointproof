@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { secureCookies } from "@/lib/cookies";
 import { accessExpiresWithin } from "@/lib/jwt";
 
 const ACCESS = "pp_access";
@@ -51,7 +52,7 @@ async function session(request: NextRequest) {
   request.cookies.set(ACCESS, s.access_token);
   request.cookies.set(REFRESH, s.refresh_token);
   const out = NextResponse.next({ request });
-  const base = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/" };
+  const base = { httpOnly: true, secure: secureCookies(), sameSite: "lax" as const, path: "/" };
   out.cookies.set(ACCESS, s.access_token, { ...base, expires: new Date(s.access_expires_at) });
   out.cookies.set(REFRESH, s.refresh_token, { ...base, expires: new Date(s.refresh_expires_at) });
   return out;

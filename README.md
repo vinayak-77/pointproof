@@ -6,6 +6,11 @@ PointProof is a credit card rewards assistant for India. Every reward figure lin
 
 > Status: scope agreed, build not started. Not financial advice.
 
+## See it running, for free
+
+`./demo.sh start` runs the whole app on your computer with fictional cards and spending. It needs Docker, no API key and
+no account. What to show and what is recorded: [`docs/demo.md`](docs/demo.md).
+
 ## Why another rewards app
 
 "Best card for each purchase" already exists in India (Tribe Money, CheQ, SaveSage, PointsFly, CardOptimizer, CardSaathi and others). PointProof focuses on three things:

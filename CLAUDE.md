@@ -40,7 +40,7 @@ docs/explainers/   How each feature works: flows, code and worked examples (see 
 - Cache: per-merchant categories, identical prompts (prompt caching), extraction results by document hash.
 - Log every LLM call with model, tokens, cost and latency.
 - Tests never call the real API. Use recorded fixtures.
-- `LLM_MODE=mock` (the default) answers every model call from `ai-service/fixtures/llm/<purpose>/` at $0. A new LLM feature adds its recordings there; only `LLM_MODE=live` with a key spends money.
+- `LLM_MODE=mock` (the default) answers every model call from `ai-service/fixtures/llm/<purpose>/` at $0. A new LLM feature adds its recordings there; only `LLM_MODE=live` with a key spends money. `LLM_MODE=local` sends chat to a free model through Ollama, also $0.
 
 ## Coding standards
 
@@ -78,6 +78,7 @@ docs/explainers/   How each feature works: flows, code and worked examples (see 
 
 ```
 docker compose -f infra/docker-compose.yml up -d   # Postgres, Redis, RustFS
+./demo.sh start                                    # the whole app with demo data on localhost, $0 (docs/demo.md)
 cd core-api && ./gradlew test                      # Java tests
 cd ai-service && uv run pytest                     # Python tests
 cd ai-service && uv run uvicorn app.main:app --reload   # AI service on :8000

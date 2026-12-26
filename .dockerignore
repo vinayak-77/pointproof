@@ -1,0 +1,11 @@
+# The demo images (infra/demo) are built from the repository root.
+**/.env
+**/.git
+**/build
+**/.gradle
+**/.venv
+**/__pycache__
+**/node_modules
+**/.next
+**/test-results
+docs

@@ -5,6 +5,7 @@ from typing import Any
 from app.changes.classify import PURPOSE as CHANGE_PURPOSE
 from app.changes.classify import ChangeClassifier
 from app.changes.handler import DiffHandler
+from app.demo.bank import DemoBankFetcher
 from app.errors import PermanentError
 from app.extraction.config import get_models
 from app.extraction.extract import PURPOSE, ExtractHandler
@@ -30,7 +31,9 @@ class _NoApiKey:
 
 
 def build_pipeline_handlers(settings: Any, core: Any, store: Any, redis: Any) -> dict[str, Any]:
-    fetcher = Fetcher(new_client(), redis, Politeness(redis))
+    fetcher: Any = Fetcher(new_client(), redis, Politeness(redis))
+    if settings.demo_bank:
+        fetcher = DemoBankFetcher(fetcher, redis)
     models = get_models()
     cap = MonthlyCap(core, models, settings.llm_monthly_cap_usd)
     if settings.llm_mode == "live" and settings.anthropic_api_key:

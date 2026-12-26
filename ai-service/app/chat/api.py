@@ -46,10 +46,13 @@ def agent_factory(settings: SettingsDep) -> ChatAgent:
     core = CoreClient(settings.core_api_url, settings.service_token, timeout=20.0)
     models = get_models()
     client: Any = None
-    if settings.llm_mode == "mock" or settings.anthropic_api_key:
+    if settings.llm_mode != "live" or settings.anthropic_api_key:
         cap = MonthlyCap(core, models, settings.llm_monthly_cap_usd)
         client = client_for(settings, PURPOSE, cap)
-    return ChatAgent(client, core, models, mocked=isinstance(client, MockAnthropic))
+    local = settings.local_llm_model if settings.llm_mode == "local" else None
+    return ChatAgent(
+        client, core, models, mocked=isinstance(client, MockAnthropic), local_model=local
+    )
 
 
 @router.post("/agent/turn", dependencies=[Depends(authorised)])
