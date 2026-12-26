@@ -276,7 +276,7 @@ async function meApi(req, res, path) {
     const item = {
       id: nextId++, card: { slug: c.slug, name: c.name, issuer: c.issuer, network: c.network, published_version: c.published_version },
       nickname: null, statement_day: null, anniversary_month: null, anniversary_year: null, preferred_redemption: null,
-      redemption_options: c.published_version ? ["statement_credit"] : [], added_at: now,
+      redemption_options: c.published_version ? ["statement_credit"] : [], earns_points: c.slug !== "demo-cashback", added_at: now,
     };
     wallet.push(item);
     return send(res, 201, item);

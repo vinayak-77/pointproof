@@ -62,3 +62,12 @@ test("a refused lot keeps what was typed, and a lot can be removed", async ({ pa
   await page.getByRole("button", { name: "Remove 500 points" }).click();
   await expect(page.getByText("500 pts")).toHaveCount(0);
 });
+
+test("a cashback card offers no points form", async ({ page }) => {
+  await signInWithGold(page);
+  await page.getByRole("link", { name: "Add a card" }).click();
+  await page.getByRole("button", { name: "Add Demo Cashback" }).click();
+  await expect(page).toHaveURL(/\/wallet$/);
+  await expect(page.getByRole("link", { name: /Demo Cashback/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add points" })).toHaveCount(1); // Gold's only
+});

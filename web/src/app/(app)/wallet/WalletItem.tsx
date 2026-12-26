@@ -171,7 +171,7 @@ export function WalletItem({
             </Link>
           </p>
         ) : null}
-        <PointsLots card={card} lots={lots} />
+        {card.earns_points || lots.length > 0 ? <PointsLots card={card} lots={lots} /> : null}
       </div>
     </li>
   );
