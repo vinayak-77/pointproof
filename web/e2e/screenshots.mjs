@@ -2,6 +2,7 @@
 // Start the mock and `next start -p 3100` first (see playwright.config.ts for the env), then:
 //   node e2e/screenshots.mjs ../docs/screenshots/f2 f2
 //   node e2e/screenshots.mjs ../docs/screenshots/f4 f4
+//   node e2e/screenshots.mjs ../docs/screenshots/f5 f5
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
@@ -37,7 +38,7 @@ const f3 = [
   { name: "account", path: "/account" },
   { name: "ask", path: "/ask" },
 ];
-const pages = set === "f4" ? f4 : set === "f3" ? f3 : f2;
+const pages = set === "f4" ? f4 : set === "f3" ? f3 : set === "f5" ? [] : f2;
 const MOCK = process.env.MOCK_URL ?? "http://localhost:4010";
 
 async function signIn(page, email) {
@@ -51,6 +52,41 @@ async function signIn(page, email) {
   await page.waitForURL(/\/wallet$/);
 }
 
+// F5: the Ask screen in each state.
+async function f5Screens(page, suffix) {
+  const shot = (name, fullPage = true) => page.screenshot({ path: `${out}/${name}-${suffix}.png`, fullPage });
+  const compare = async (merchant, amount, category) => {
+    await page.goto(base + "/ask", { waitUntil: "networkidle" });
+    if (merchant) await page.getByLabel("Shop or website").fill(merchant);
+    await page.getByLabel("Amount in rupees").fill(amount);
+    if (category) await page.getByLabel(/^Category/).selectOption(category);
+    await page.getByRole("button", { name: "Compare my cards" }).click();
+  };
+  await page.goto(base + "/ask", { waitUntil: "networkidle" });
+  await shot("ask-idle");
+  await compare(null, "500", "groceries");
+  await page.getByText("Add a card to your wallet to compare.").waitFor();
+  await shot("ask-no-cards");
+  for (const name of ["Demo Bank Gold", "Demo Cashback", "Demo Bank Classic"]) {
+    await page.goto(base + "/wallet/add", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: `Add ${name}` }).click();
+    await page.waitForURL(/\/wallet$/);
+  }
+  await compare("Starbucks", "1500");
+  await page.getByRole("heading", { name: "Use Demo Bank Gold" }).waitFor();
+  await shot("ask-result");
+  await page.getByRole("button", { name: /show how this was worked out/ }).click();
+  await page.getByRole("dialog").waitFor();
+  await shot("ask-proof", false);
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "I paid with Demo Bank Gold" }).click();
+  await page.getByText("Recorded.").waitFor();
+  await shot("ask-paid");
+  await compare("Sharma Sweets", "800");
+  await page.getByText("PointProof does not know this shop yet").waitFor();
+  await shot("ask-unknown-shop");
+}
+
 const browser = await chromium.launch();
 for (const scheme of ["light", "dark"]) {
   for (const width of [360, 1280]) {
@@ -61,6 +97,11 @@ for (const scheme of ["light", "dark"]) {
       httpCredentials: { username: "reviewer", password: "test-password" },
     });
     const page = await context.newPage();
+    if (set === "f5") {
+      await page.request.get(`${MOCK}/__reset`);
+      await signIn(page, `screens-${scheme}-${width}@example.com`);
+      await f5Screens(page, `${width}-${scheme}`);
+    }
     if (set === "f3") {
       await page.request.get(`${MOCK}/__reset`);
       await signIn(page, `screens-${scheme}-${width}@example.com`);

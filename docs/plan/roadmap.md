@@ -200,7 +200,7 @@ flowchart LR
 ## F3 Accounts, web app and wallet
 
 **Why:** everything personal needs a signed-in user and their cards.
-**Status:** Built 2026-12-17, in review (stacked on F4). Decisions: [`docs/decisions/F3-accounts-wallet.md`](../decisions/F3-accounts-wallet.md). Explainer: [`docs/explainers/F3-accounts-wallet.md`](../explainers/F3-accounts-wallet.md). Needs Vinayak: Google client id, email provider.
+**Status:** Done (merged 2026-12-17). Decisions: [`docs/decisions/F3-accounts-wallet.md`](../decisions/F3-accounts-wallet.md). Explainer: [`docs/explainers/F3-accounts-wallet.md`](../explainers/F3-accounts-wallet.md). Needs Vinayak: Google client id, email provider.
 **Depends on:** F0. **Estimate:** 1 week.
 
 **Flow (user):** open the site on a phone → sign in with Google or an email code → an empty wallet prompts "Add the cards you hold" → search and add cards → optionally set the statement day and card anniversary for each → the wallet shows the cards.
@@ -230,7 +230,7 @@ flowchart LR
 ## F4 Card pages with citations
 
 **Why:** the proof edge, visible to anyone, and a source of search traffic.
-**Status:** Built 2026-12-17, in review (stacked on F2). Decisions: [`docs/decisions/F4-card-pages.md`](../decisions/F4-card-pages.md). Explainer: [`docs/explainers/F4-card-pages.md`](../explainers/F4-card-pages.md).
+**Status:** Done (merged 2026-12-17). Decisions: [`docs/decisions/F4-card-pages.md`](../decisions/F4-card-pages.md). Explainer: [`docs/explainers/F4-card-pages.md`](../explainers/F4-card-pages.md).
 **Depends on:** F2. **Estimate:** 0.5 week.
 
 **Flow (visitor):** search or browse cards → open a card page → see the earn rate, accelerated categories, caps, exclusions, milestones, fees and redemption values → each line has a "source" link that opens the quoted sentence, the document link and the fetch date.
@@ -250,6 +250,7 @@ flowchart LR
 
 **Why:** the core everyday question, answered at no LLM cost.
 **Depends on:** F1, F2, F3. **Estimate:** 1 week.
+**Status:** Built 2026-12-17, in review. Decisions: [`docs/decisions/F5-best-card.md`](../decisions/F5-best-card.md). Explainer: [`docs/explainers/F5-best-card.md`](../explainers/F5-best-card.md). Not built yet: the model call for unknown merchants (waits for the R1 budget guard).
 
 **Flow (user):** Ask tab → type a merchant or pick a category, and enter an amount → see the best card, points and rupee value, caps that apply, the runner-up and why it lost → tap any figure to see its source quote.
 

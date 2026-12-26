@@ -1,0 +1,2654 @@
+{
+ "version": 1,
+ "note": "Curated common Indian merchants and their engine category (F5). Edit by pull request; categories must be values of the engine's Category enum.",
+ "merchants": [
+  {
+   "name": "Swiggy",
+   "merchant_norm": "swiggy",
+   "category": "food_delivery",
+   "aliases": [
+    "swiggy"
+   ]
+  },
+  {
+   "name": "Zomato",
+   "merchant_norm": "zomato",
+   "category": "food_delivery",
+   "aliases": [
+    "zomato"
+   ]
+  },
+  {
+   "name": "EatSure",
+   "merchant_norm": "eatsure",
+   "category": "food_delivery",
+   "aliases": [
+    "eatsure"
+   ]
+  },
+  {
+   "name": "Box8",
+   "merchant_norm": "box8",
+   "category": "food_delivery",
+   "aliases": [
+    "box8"
+   ]
+  },
+  {
+   "name": "Faasos",
+   "merchant_norm": "faasos",
+   "category": "food_delivery",
+   "aliases": [
+    "faasos"
+   ]
+  },
+  {
+   "name": "Behrouz Biryani",
+   "merchant_norm": "behrouz-biryani",
+   "category": "food_delivery",
+   "aliases": [
+    "behrouz biryani",
+    "behrouzbiryani"
+   ]
+  },
+  {
+   "name": "Oven Story",
+   "merchant_norm": "oven-story",
+   "category": "food_delivery",
+   "aliases": [
+    "oven story",
+    "ovenstory"
+   ]
+  },
+  {
+   "name": "Swiggy Dineout",
+   "merchant_norm": "swiggy-dineout",
+   "category": "dining",
+   "aliases": [
+    "swiggy dineout",
+    "swiggydineout"
+   ]
+  },
+  {
+   "name": "Magicpin",
+   "merchant_norm": "magicpin",
+   "category": "food_delivery",
+   "aliases": [
+    "magicpin"
+   ]
+  },
+  {
+   "name": "Rebel Foods",
+   "merchant_norm": "rebel-foods",
+   "category": "food_delivery",
+   "aliases": [
+    "rebel foods",
+    "rebelfoods"
+   ]
+  },
+  {
+   "name": "FreshMenu",
+   "merchant_norm": "freshmenu",
+   "category": "food_delivery",
+   "aliases": [
+    "freshmenu"
+   ]
+  },
+  {
+   "name": "Domino's Online",
+   "merchant_norm": "dominos-online",
+   "category": "food_delivery",
+   "aliases": [
+    "dominos online",
+    "dominosonline"
+   ]
+  },
+  {
+   "name": "Starbucks",
+   "merchant_norm": "starbucks",
+   "category": "dining",
+   "aliases": [
+    "starbucks"
+   ]
+  },
+  {
+   "name": "McDonald's",
+   "merchant_norm": "mcdonalds",
+   "category": "dining",
+   "aliases": [
+    "mcdonalds"
+   ]
+  },
+  {
+   "name": "KFC",
+   "merchant_norm": "kfc",
+   "category": "dining",
+   "aliases": [
+    "kfc"
+   ]
+  },
+  {
+   "name": "Burger King",
+   "merchant_norm": "burger-king",
+   "category": "dining",
+   "aliases": [
+    "burger king",
+    "burgerking"
+   ]
+  },
+  {
+   "name": "Pizza Hut",
+   "merchant_norm": "pizza-hut",
+   "category": "dining",
+   "aliases": [
+    "pizza hut",
+    "pizzahut"
+   ]
+  },
+  {
+   "name": "Domino's",
+   "merchant_norm": "dominos",
+   "category": "dining",
+   "aliases": [
+    "dominos"
+   ]
+  },
+  {
+   "name": "Subway",
+   "merchant_norm": "subway",
+   "category": "dining",
+   "aliases": [
+    "subway"
+   ]
+  },
+  {
+   "name": "Haldiram's",
+   "merchant_norm": "haldirams",
+   "category": "dining",
+   "aliases": [
+    "haldirams"
+   ]
+  },
+  {
+   "name": "Barbeque Nation",
+   "merchant_norm": "barbeque-nation",
+   "category": "dining",
+   "aliases": [
+    "barbeque nation",
+    "barbequenation"
+   ]
+  },
+  {
+   "name": "Social",
+   "merchant_norm": "social",
+   "category": "dining",
+   "aliases": [
+    "social"
+   ]
+  },
+  {
+   "name": "Chaayos",
+   "merchant_norm": "chaayos",
+   "category": "dining",
+   "aliases": [
+    "chaayos"
+   ]
+  },
+  {
+   "name": "Third Wave Coffee",
+   "merchant_norm": "third-wave-coffee",
+   "category": "dining",
+   "aliases": [
+    "third wave coffee",
+    "thirdwavecoffee"
+   ]
+  },
+  {
+   "name": "Blue Tokai",
+   "merchant_norm": "blue-tokai",
+   "category": "dining",
+   "aliases": [
+    "blue tokai",
+    "bluetokai"
+   ]
+  },
+  {
+   "name": "Cafe Coffee Day",
+   "merchant_norm": "cafe-coffee-day",
+   "category": "dining",
+   "aliases": [
+    "cafe coffee day",
+    "cafecoffeeday",
+    "ccd"
+   ]
+  },
+  {
+   "name": "Theobroma",
+   "merchant_norm": "theobroma",
+   "category": "dining",
+   "aliases": [
+    "theobroma"
+   ]
+  },
+  {
+   "name": "Wow Momo",
+   "merchant_norm": "wow-momo",
+   "category": "dining",
+   "aliases": [
+    "wow momo",
+    "wowmomo"
+   ]
+  },
+  {
+   "name": "Taco Bell",
+   "merchant_norm": "taco-bell",
+   "category": "dining",
+   "aliases": [
+    "taco bell",
+    "tacobell"
+   ]
+  },
+  {
+   "name": "Biryani By Kilo",
+   "merchant_norm": "biryani-by-kilo",
+   "category": "dining",
+   "aliases": [
+    "biryani by kilo",
+    "biryanibykilo"
+   ]
+  },
+  {
+   "name": "Mainland China",
+   "merchant_norm": "mainland-china",
+   "category": "dining",
+   "aliases": [
+    "mainland china",
+    "mainlandchina"
+   ]
+  },
+  {
+   "name": "Paradise Biryani",
+   "merchant_norm": "paradise-biryani",
+   "category": "dining",
+   "aliases": [
+    "paradise biryani",
+    "paradisebiryani"
+   ]
+  },
+  {
+   "name": "Saravana Bhavan",
+   "merchant_norm": "saravana-bhavan",
+   "category": "dining",
+   "aliases": [
+    "saravana bhavan",
+    "saravanabhavan"
+   ]
+  },
+  {
+   "name": "Bikanervala",
+   "merchant_norm": "bikanervala",
+   "category": "dining",
+   "aliases": [
+    "bikanervala"
+   ]
+  },
+  {
+   "name": "Behrouz",
+   "merchant_norm": "behrouz",
+   "category": "dining",
+   "aliases": [
+    "behrouz"
+   ]
+  },
+  {
+   "name": "California Burrito",
+   "merchant_norm": "california-burrito",
+   "category": "dining",
+   "aliases": [
+    "california burrito",
+    "californiaburrito"
+   ]
+  },
+  {
+   "name": "Krispy Kreme",
+   "merchant_norm": "krispy-kreme",
+   "category": "dining",
+   "aliases": [
+    "krispy kreme",
+    "krispykreme"
+   ]
+  },
+  {
+   "name": "Baskin Robbins",
+   "merchant_norm": "baskin-robbins",
+   "category": "dining",
+   "aliases": [
+    "baskin robbins",
+    "baskinrobbins"
+   ]
+  },
+  {
+   "name": "Naturals Ice Cream",
+   "merchant_norm": "naturals-ice-cream",
+   "category": "dining",
+   "aliases": [
+    "naturals ice cream",
+    "naturalsicecream"
+   ]
+  },
+  {
+   "name": "Dunkin",
+   "merchant_norm": "dunkin",
+   "category": "dining",
+   "aliases": [
+    "dunkin"
+   ]
+  },
+  {
+   "name": "Truffles",
+   "merchant_norm": "truffles",
+   "category": "dining",
+   "aliases": [
+    "truffles"
+   ]
+  },
+  {
+   "name": "Sagar Ratna",
+   "merchant_norm": "sagar-ratna",
+   "category": "dining",
+   "aliases": [
+    "sagar ratna",
+    "sagarratna"
+   ]
+  },
+  {
+   "name": "Rameshwaram Cafe",
+   "merchant_norm": "rameshwaram-cafe",
+   "category": "dining",
+   "aliases": [
+    "rameshwaram cafe",
+    "rameshwaramcafe"
+   ]
+  },
+  {
+   "name": "Hard Rock Cafe",
+   "merchant_norm": "hard-rock-cafe",
+   "category": "dining",
+   "aliases": [
+    "hard rock cafe",
+    "hardrockcafe"
+   ]
+  },
+  {
+   "name": "Smoke House Deli",
+   "merchant_norm": "smoke-house-deli",
+   "category": "dining",
+   "aliases": [
+    "smoke house deli",
+    "smokehousedeli"
+   ]
+  },
+  {
+   "name": "Copper Chimney",
+   "merchant_norm": "copper-chimney",
+   "category": "dining",
+   "aliases": [
+    "copper chimney",
+    "copperchimney"
+   ]
+  },
+  {
+   "name": "BigBasket",
+   "merchant_norm": "bigbasket",
+   "category": "groceries",
+   "aliases": [
+    "bigbasket"
+   ]
+  },
+  {
+   "name": "Blinkit",
+   "merchant_norm": "blinkit",
+   "category": "groceries",
+   "aliases": [
+    "blinkit"
+   ]
+  },
+  {
+   "name": "Zepto",
+   "merchant_norm": "zepto",
+   "category": "groceries",
+   "aliases": [
+    "zepto"
+   ]
+  },
+  {
+   "name": "Swiggy Instamart",
+   "merchant_norm": "swiggy-instamart",
+   "category": "groceries",
+   "aliases": [
+    "instamart",
+    "swiggy instamart",
+    "swiggyinstamart"
+   ]
+  },
+  {
+   "name": "DMart",
+   "merchant_norm": "dmart",
+   "category": "groceries",
+   "aliases": [
+    "dmart"
+   ]
+  },
+  {
+   "name": "Reliance Fresh",
+   "merchant_norm": "reliance-fresh",
+   "category": "groceries",
+   "aliases": [
+    "reliance fresh",
+    "reliancefresh"
+   ]
+  },
+  {
+   "name": "More Supermarket",
+   "merchant_norm": "more-supermarket",
+   "category": "groceries",
+   "aliases": [
+    "more supermarket",
+    "moresupermarket"
+   ]
+  },
+  {
+   "name": "Nature's Basket",
+   "merchant_norm": "natures-basket",
+   "category": "groceries",
+   "aliases": [
+    "natures basket",
+    "naturesbasket"
+   ]
+  },
+  {
+   "name": "Spencer's",
+   "merchant_norm": "spencers",
+   "category": "groceries",
+   "aliases": [
+    "spencers"
+   ]
+  },
+  {
+   "name": "JioMart",
+   "merchant_norm": "jiomart",
+   "category": "groceries",
+   "aliases": [
+    "jiomart"
+   ]
+  },
+  {
+   "name": "Star Bazaar",
+   "merchant_norm": "star-bazaar",
+   "category": "groceries",
+   "aliases": [
+    "star bazaar",
+    "starbazaar"
+   ]
+  },
+  {
+   "name": "Ratnadeep",
+   "merchant_norm": "ratnadeep",
+   "category": "groceries",
+   "aliases": [
+    "ratnadeep"
+   ]
+  },
+  {
+   "name": "Licious",
+   "merchant_norm": "licious",
+   "category": "groceries",
+   "aliases": [
+    "licious"
+   ]
+  },
+  {
+   "name": "FreshToHome",
+   "merchant_norm": "freshtohome",
+   "category": "groceries",
+   "aliases": [
+    "freshtohome"
+   ]
+  },
+  {
+   "name": "Country Delight",
+   "merchant_norm": "country-delight",
+   "category": "groceries",
+   "aliases": [
+    "country delight",
+    "countrydelight"
+   ]
+  },
+  {
+   "name": "Milkbasket",
+   "merchant_norm": "milkbasket",
+   "category": "groceries",
+   "aliases": [
+    "milkbasket"
+   ]
+  },
+  {
+   "name": "Spar Hypermarket",
+   "merchant_norm": "spar-hypermarket",
+   "category": "groceries",
+   "aliases": [
+    "spar hypermarket",
+    "sparhypermarket"
+   ]
+  },
+  {
+   "name": "Big Bazaar",
+   "merchant_norm": "big-bazaar",
+   "category": "groceries",
+   "aliases": [
+    "big bazaar",
+    "bigbazaar"
+   ]
+  },
+  {
+   "name": "Easyday",
+   "merchant_norm": "easyday",
+   "category": "groceries",
+   "aliases": [
+    "easyday"
+   ]
+  },
+  {
+   "name": "Amazon Fresh",
+   "merchant_norm": "amazon-fresh",
+   "category": "groceries",
+   "aliases": [
+    "amazon fresh",
+    "amazonfresh"
+   ]
+  },
+  {
+   "name": "Flipkart Minutes",
+   "merchant_norm": "flipkart-minutes",
+   "category": "groceries",
+   "aliases": [
+    "flipkart minutes",
+    "flipkartminutes"
+   ]
+  },
+  {
+   "name": "Nilgiris",
+   "merchant_norm": "nilgiris",
+   "category": "groceries",
+   "aliases": [
+    "nilgiris"
+   ]
+  },
+  {
+   "name": "Lulu Hypermarket",
+   "merchant_norm": "lulu-hypermarket",
+   "category": "groceries",
+   "aliases": [
+    "lulu hypermarket",
+    "luluhypermarket"
+   ]
+  },
+  {
+   "name": "Vijetha Supermarket",
+   "merchant_norm": "vijetha-supermarket",
+   "category": "groceries",
+   "aliases": [
+    "vijetha supermarket",
+    "vijethasupermarket"
+   ]
+  },
+  {
+   "name": "Heritage Fresh",
+   "merchant_norm": "heritage-fresh",
+   "category": "groceries",
+   "aliases": [
+    "heritage fresh",
+    "heritagefresh"
+   ]
+  },
+  {
+   "name": "Amazon",
+   "merchant_norm": "amazon",
+   "category": "online_shopping",
+   "aliases": [
+    "amazon"
+   ]
+  },
+  {
+   "name": "Flipkart",
+   "merchant_norm": "flipkart",
+   "category": "online_shopping",
+   "aliases": [
+    "flipkart"
+   ]
+  },
+  {
+   "name": "Myntra",
+   "merchant_norm": "myntra",
+   "category": "online_shopping",
+   "aliases": [
+    "myntra"
+   ]
+  },
+  {
+   "name": "Ajio",
+   "merchant_norm": "ajio",
+   "category": "online_shopping",
+   "aliases": [
+    "ajio"
+   ]
+  },
+  {
+   "name": "Nykaa",
+   "merchant_norm": "nykaa",
+   "category": "online_shopping",
+   "aliases": [
+    "nykaa"
+   ]
+  },
+  {
+   "name": "Meesho",
+   "merchant_norm": "meesho",
+   "category": "online_shopping",
+   "aliases": [
+    "meesho"
+   ]
+  },
+  {
+   "name": "Tata CLiQ",
+   "merchant_norm": "tata-cliq",
+   "category": "online_shopping",
+   "aliases": [
+    "tata cliq",
+    "tatacliq"
+   ]
+  },
+  {
+   "name": "Snapdeal",
+   "merchant_norm": "snapdeal",
+   "category": "online_shopping",
+   "aliases": [
+    "snapdeal"
+   ]
+  },
+  {
+   "name": "FirstCry",
+   "merchant_norm": "firstcry",
+   "category": "online_shopping",
+   "aliases": [
+    "firstcry"
+   ]
+  },
+  {
+   "name": "Pepperfry",
+   "merchant_norm": "pepperfry",
+   "category": "online_shopping",
+   "aliases": [
+    "pepperfry"
+   ]
+  },
+  {
+   "name": "Urban Ladder",
+   "merchant_norm": "urban-ladder",
+   "category": "online_shopping",
+   "aliases": [
+    "urban ladder",
+    "urbanladder"
+   ]
+  },
+  {
+   "name": "Lenskart",
+   "merchant_norm": "lenskart",
+   "category": "online_shopping",
+   "aliases": [
+    "lenskart"
+   ]
+  },
+  {
+   "name": "Purplle",
+   "merchant_norm": "purplle",
+   "category": "online_shopping",
+   "aliases": [
+    "purplle"
+   ]
+  },
+  {
+   "name": "Croma Online",
+   "merchant_norm": "croma-online",
+   "category": "online_shopping",
+   "aliases": [
+    "croma online",
+    "cromaonline"
+   ]
+  },
+  {
+   "name": "Tata Neu",
+   "merchant_norm": "tata-neu",
+   "category": "online_shopping",
+   "aliases": [
+    "tata neu",
+    "tataneu"
+   ]
+  },
+  {
+   "name": "Bewakoof",
+   "merchant_norm": "bewakoof",
+   "category": "online_shopping",
+   "aliases": [
+    "bewakoof"
+   ]
+  },
+  {
+   "name": "The Souled Store",
+   "merchant_norm": "the-souled-store",
+   "category": "online_shopping",
+   "aliases": [
+    "the souled store",
+    "thesouledstore"
+   ]
+  },
+  {
+   "name": "Mamaearth",
+   "merchant_norm": "mamaearth",
+   "category": "online_shopping",
+   "aliases": [
+    "mamaearth"
+   ]
+  },
+  {
+   "name": "boAt",
+   "merchant_norm": "boat",
+   "category": "online_shopping",
+   "aliases": [
+    "boat"
+   ]
+  },
+  {
+   "name": "Decathlon Online",
+   "merchant_norm": "decathlon-online",
+   "category": "online_shopping",
+   "aliases": [
+    "decathlon online",
+    "decathlononline"
+   ]
+  },
+  {
+   "name": "Nykaa Fashion",
+   "merchant_norm": "nykaa-fashion",
+   "category": "online_shopping",
+   "aliases": [
+    "nykaa fashion",
+    "nykaafashion"
+   ]
+  },
+  {
+   "name": "Shoppers Stop Online",
+   "merchant_norm": "shoppers-stop-online",
+   "category": "online_shopping",
+   "aliases": [
+    "shoppers stop online",
+    "shoppersstoponline"
+   ]
+  },
+  {
+   "name": "Amazon Pay",
+   "merchant_norm": "amazon-pay",
+   "category": "online_shopping",
+   "aliases": [
+    "amazon pay",
+    "amazonpay"
+   ]
+  },
+  {
+   "name": "Flipkart Plus",
+   "merchant_norm": "flipkart-plus",
+   "category": "online_shopping",
+   "aliases": [
+    "flipkart plus",
+    "flipkartplus"
+   ]
+  },
+  {
+   "name": "Bigbasket Daily",
+   "merchant_norm": "bigbasket-daily",
+   "category": "groceries",
+   "aliases": [
+    "bigbasket daily",
+    "bigbasketdaily"
+   ]
+  },
+  {
+   "name": "Pharmeasy",
+   "merchant_norm": "pharmeasy",
+   "category": "healthcare",
+   "aliases": [
+    "pharmeasy"
+   ]
+  },
+  {
+   "name": "Netmeds",
+   "merchant_norm": "netmeds",
+   "category": "healthcare",
+   "aliases": [
+    "netmeds"
+   ]
+  },
+  {
+   "name": "Croma",
+   "merchant_norm": "croma",
+   "category": "shopping",
+   "aliases": [
+    "croma"
+   ]
+  },
+  {
+   "name": "Reliance Digital",
+   "merchant_norm": "reliance-digital",
+   "category": "shopping",
+   "aliases": [
+    "reliance digital",
+    "reliancedigital"
+   ]
+  },
+  {
+   "name": "Vijay Sales",
+   "merchant_norm": "vijay-sales",
+   "category": "shopping",
+   "aliases": [
+    "vijay sales",
+    "vijaysales"
+   ]
+  },
+  {
+   "name": "Shoppers Stop",
+   "merchant_norm": "shoppers-stop",
+   "category": "shopping",
+   "aliases": [
+    "shoppers stop",
+    "shoppersstop"
+   ]
+  },
+  {
+   "name": "Lifestyle",
+   "merchant_norm": "lifestyle",
+   "category": "shopping",
+   "aliases": [
+    "lifestyle"
+   ]
+  },
+  {
+   "name": "Westside",
+   "merchant_norm": "westside",
+   "category": "shopping",
+   "aliases": [
+    "westside"
+   ]
+  },
+  {
+   "name": "Pantaloons",
+   "merchant_norm": "pantaloons",
+   "category": "shopping",
+   "aliases": [
+    "pantaloons"
+   ]
+  },
+  {
+   "name": "Max Fashion",
+   "merchant_norm": "max-fashion",
+   "category": "shopping",
+   "aliases": [
+    "max fashion",
+    "maxfashion"
+   ]
+  },
+  {
+   "name": "Zara",
+   "merchant_norm": "zara",
+   "category": "shopping",
+   "aliases": [
+    "zara"
+   ]
+  },
+  {
+   "name": "H&M",
+   "merchant_norm": "h-and-m",
+   "category": "shopping",
+   "aliases": [
+    "h and m",
+    "handm"
+   ]
+  },
+  {
+   "name": "Uniqlo",
+   "merchant_norm": "uniqlo",
+   "category": "shopping",
+   "aliases": [
+    "uniqlo"
+   ]
+  },
+  {
+   "name": "Decathlon",
+   "merchant_norm": "decathlon",
+   "category": "shopping",
+   "aliases": [
+    "decathlon"
+   ]
+  },
+  {
+   "name": "IKEA",
+   "merchant_norm": "ikea",
+   "category": "shopping",
+   "aliases": [
+    "ikea"
+   ]
+  },
+  {
+   "name": "Apple Store",
+   "merchant_norm": "apple-store",
+   "category": "shopping",
+   "aliases": [
+    "apple store",
+    "applestore"
+   ]
+  },
+  {
+   "name": "Samsung Store",
+   "merchant_norm": "samsung-store",
+   "category": "shopping",
+   "aliases": [
+    "samsung store",
+    "samsungstore"
+   ]
+  },
+  {
+   "name": "Bata",
+   "merchant_norm": "bata",
+   "category": "shopping",
+   "aliases": [
+    "bata"
+   ]
+  },
+  {
+   "name": "Fabindia",
+   "merchant_norm": "fabindia",
+   "category": "shopping",
+   "aliases": [
+    "fabindia"
+   ]
+  },
+  {
+   "name": "Raymond",
+   "merchant_norm": "raymond",
+   "category": "shopping",
+   "aliases": [
+    "raymond"
+   ]
+  },
+  {
+   "name": "Marks & Spencer",
+   "merchant_norm": "marks-and-spencer",
+   "category": "shopping",
+   "aliases": [
+    "marks and spencer",
+    "marksandspencer"
+   ]
+  },
+  {
+   "name": "Central",
+   "merchant_norm": "central",
+   "category": "shopping",
+   "aliases": [
+    "central"
+   ]
+  },
+  {
+   "name": "Trends",
+   "merchant_norm": "trends",
+   "category": "shopping",
+   "aliases": [
+    "trends"
+   ]
+  },
+  {
+   "name": "Reliance Trends",
+   "merchant_norm": "reliance-trends",
+   "category": "shopping",
+   "aliases": [
+    "reliance trends",
+    "reliancetrends"
+   ]
+  },
+  {
+   "name": "Home Centre",
+   "merchant_norm": "home-centre",
+   "category": "shopping",
+   "aliases": [
+    "home centre",
+    "homecentre"
+   ]
+  },
+  {
+   "name": "Miniso",
+   "merchant_norm": "miniso",
+   "category": "shopping",
+   "aliases": [
+    "miniso"
+   ]
+  },
+  {
+   "name": "Hamleys",
+   "merchant_norm": "hamleys",
+   "category": "shopping",
+   "aliases": [
+    "hamleys"
+   ]
+  },
+  {
+   "name": "Crossword",
+   "merchant_norm": "crossword",
+   "category": "shopping",
+   "aliases": [
+    "crossword"
+   ]
+  },
+  {
+   "name": "Sapna Book House",
+   "merchant_norm": "sapna-book-house",
+   "category": "shopping",
+   "aliases": [
+    "sapna book house",
+    "sapnabookhouse"
+   ]
+  },
+  {
+   "name": "Lenskart Store",
+   "merchant_norm": "lenskart-store",
+   "category": "shopping",
+   "aliases": [
+    "lenskart store",
+    "lenskartstore"
+   ]
+  },
+  {
+   "name": "Titan",
+   "merchant_norm": "titan",
+   "category": "shopping",
+   "aliases": [
+    "titan"
+   ]
+  },
+  {
+   "name": "Nike",
+   "merchant_norm": "nike",
+   "category": "shopping",
+   "aliases": [
+    "nike"
+   ]
+  },
+  {
+   "name": "Adidas",
+   "merchant_norm": "adidas",
+   "category": "shopping",
+   "aliases": [
+    "adidas"
+   ]
+  },
+  {
+   "name": "Puma",
+   "merchant_norm": "puma",
+   "category": "shopping",
+   "aliases": [
+    "puma"
+   ]
+  },
+  {
+   "name": "Levi's",
+   "merchant_norm": "levis",
+   "category": "shopping",
+   "aliases": [
+    "levis"
+   ]
+  },
+  {
+   "name": "Woodland",
+   "merchant_norm": "woodland",
+   "category": "shopping",
+   "aliases": [
+    "woodland"
+   ]
+  },
+  {
+   "name": "Van Heusen",
+   "merchant_norm": "van-heusen",
+   "category": "shopping",
+   "aliases": [
+    "van heusen",
+    "vanheusen"
+   ]
+  },
+  {
+   "name": "Allen Solly",
+   "merchant_norm": "allen-solly",
+   "category": "shopping",
+   "aliases": [
+    "allen solly",
+    "allensolly"
+   ]
+  },
+  {
+   "name": "Tanishq",
+   "merchant_norm": "tanishq",
+   "category": "jewellery",
+   "aliases": [
+    "tanishq"
+   ]
+  },
+  {
+   "name": "Kalyan Jewellers",
+   "merchant_norm": "kalyan-jewellers",
+   "category": "jewellery",
+   "aliases": [
+    "kalyan jewellers",
+    "kalyanjewellers"
+   ]
+  },
+  {
+   "name": "Malabar Gold",
+   "merchant_norm": "malabar-gold",
+   "category": "jewellery",
+   "aliases": [
+    "malabar gold",
+    "malabargold"
+   ]
+  },
+  {
+   "name": "CaratLane",
+   "merchant_norm": "caratlane",
+   "category": "jewellery",
+   "aliases": [
+    "caratlane"
+   ]
+  },
+  {
+   "name": "Joyalukkas",
+   "merchant_norm": "joyalukkas",
+   "category": "jewellery",
+   "aliases": [
+    "joyalukkas"
+   ]
+  },
+  {
+   "name": "PC Jeweller",
+   "merchant_norm": "pc-jeweller",
+   "category": "jewellery",
+   "aliases": [
+    "pc jeweller",
+    "pcjeweller"
+   ]
+  },
+  {
+   "name": "Senco Gold",
+   "merchant_norm": "senco-gold",
+   "category": "jewellery",
+   "aliases": [
+    "senco gold",
+    "sencogold"
+   ]
+  },
+  {
+   "name": "BlueStone",
+   "merchant_norm": "bluestone",
+   "category": "jewellery",
+   "aliases": [
+    "bluestone"
+   ]
+  },
+  {
+   "name": "GRT Jewellers",
+   "merchant_norm": "grt-jewellers",
+   "category": "jewellery",
+   "aliases": [
+    "grt jewellers",
+    "grtjewellers"
+   ]
+  },
+  {
+   "name": "IndiGo",
+   "merchant_norm": "indigo",
+   "category": "flights",
+   "aliases": [
+    "indigo"
+   ]
+  },
+  {
+   "name": "Air India",
+   "merchant_norm": "air-india",
+   "category": "flights",
+   "aliases": [
+    "air india",
+    "airindia"
+   ]
+  },
+  {
+   "name": "Akasa Air",
+   "merchant_norm": "akasa-air",
+   "category": "flights",
+   "aliases": [
+    "akasa air",
+    "akasaair"
+   ]
+  },
+  {
+   "name": "SpiceJet",
+   "merchant_norm": "spicejet",
+   "category": "flights",
+   "aliases": [
+    "spicejet"
+   ]
+  },
+  {
+   "name": "Air India Express",
+   "merchant_norm": "air-india-express",
+   "category": "flights",
+   "aliases": [
+    "air india express",
+    "airindiaexpress"
+   ]
+  },
+  {
+   "name": "Vistara",
+   "merchant_norm": "vistara",
+   "category": "flights",
+   "aliases": [
+    "vistara"
+   ]
+  },
+  {
+   "name": "Emirates",
+   "merchant_norm": "emirates",
+   "category": "flights",
+   "aliases": [
+    "emirates"
+   ]
+  },
+  {
+   "name": "Singapore Airlines",
+   "merchant_norm": "singapore-airlines",
+   "category": "flights",
+   "aliases": [
+    "singapore airlines",
+    "singaporeairlines"
+   ]
+  },
+  {
+   "name": "Qatar Airways",
+   "merchant_norm": "qatar-airways",
+   "category": "flights",
+   "aliases": [
+    "qatar airways",
+    "qatarairways"
+   ]
+  },
+  {
+   "name": "Lufthansa",
+   "merchant_norm": "lufthansa",
+   "category": "flights",
+   "aliases": [
+    "lufthansa"
+   ]
+  },
+  {
+   "name": "Taj Hotels",
+   "merchant_norm": "taj-hotels",
+   "category": "hotels",
+   "aliases": [
+    "taj hotels",
+    "tajhotels"
+   ]
+  },
+  {
+   "name": "Marriott",
+   "merchant_norm": "marriott",
+   "category": "hotels",
+   "aliases": [
+    "marriott"
+   ]
+  },
+  {
+   "name": "OYO",
+   "merchant_norm": "oyo",
+   "category": "hotels",
+   "aliases": [
+    "oyo"
+   ]
+  },
+  {
+   "name": "Treebo",
+   "merchant_norm": "treebo",
+   "category": "hotels",
+   "aliases": [
+    "treebo"
+   ]
+  },
+  {
+   "name": "FabHotels",
+   "merchant_norm": "fabhotels",
+   "category": "hotels",
+   "aliases": [
+    "fabhotels"
+   ]
+  },
+  {
+   "name": "ITC Hotels",
+   "merchant_norm": "itc-hotels",
+   "category": "hotels",
+   "aliases": [
+    "itc hotels",
+    "itchotels"
+   ]
+  },
+  {
+   "name": "Hyatt",
+   "merchant_norm": "hyatt",
+   "category": "hotels",
+   "aliases": [
+    "hyatt"
+   ]
+  },
+  {
+   "name": "Lemon Tree",
+   "merchant_norm": "lemon-tree",
+   "category": "hotels",
+   "aliases": [
+    "lemon tree",
+    "lemontree"
+   ]
+  },
+  {
+   "name": "Airbnb",
+   "merchant_norm": "airbnb",
+   "category": "hotels",
+   "aliases": [
+    "airbnb"
+   ]
+  },
+  {
+   "name": "Booking.com",
+   "merchant_norm": "booking-com",
+   "category": "hotels",
+   "aliases": [
+    "booking com",
+    "bookingcom"
+   ]
+  },
+  {
+   "name": "Agoda",
+   "merchant_norm": "agoda",
+   "category": "hotels",
+   "aliases": [
+    "agoda"
+   ]
+  },
+  {
+   "name": "Oberoi Hotels",
+   "merchant_norm": "oberoi-hotels",
+   "category": "hotels",
+   "aliases": [
+    "oberoi hotels",
+    "oberoihotels"
+   ]
+  },
+  {
+   "name": "Radisson",
+   "merchant_norm": "radisson",
+   "category": "hotels",
+   "aliases": [
+    "radisson"
+   ]
+  },
+  {
+   "name": "Hilton",
+   "merchant_norm": "hilton",
+   "category": "hotels",
+   "aliases": [
+    "hilton"
+   ]
+  },
+  {
+   "name": "Ginger Hotels",
+   "merchant_norm": "ginger-hotels",
+   "category": "hotels",
+   "aliases": [
+    "ginger hotels",
+    "gingerhotels"
+   ]
+  },
+  {
+   "name": "MakeMyTrip",
+   "merchant_norm": "makemytrip",
+   "category": "travel",
+   "aliases": [
+    "make my trip",
+    "makemytrip",
+    "mmt"
+   ]
+  },
+  {
+   "name": "Goibibo",
+   "merchant_norm": "goibibo",
+   "category": "travel",
+   "aliases": [
+    "goibibo"
+   ]
+  },
+  {
+   "name": "Cleartrip",
+   "merchant_norm": "cleartrip",
+   "category": "travel",
+   "aliases": [
+    "cleartrip"
+   ]
+  },
+  {
+   "name": "Yatra",
+   "merchant_norm": "yatra",
+   "category": "travel",
+   "aliases": [
+    "yatra"
+   ]
+  },
+  {
+   "name": "EaseMyTrip",
+   "merchant_norm": "easemytrip",
+   "category": "travel",
+   "aliases": [
+    "easemytrip"
+   ]
+  },
+  {
+   "name": "IRCTC",
+   "merchant_norm": "irctc",
+   "category": "travel",
+   "aliases": [
+    "indian railway catering",
+    "irctc",
+    "irctc web"
+   ]
+  },
+  {
+   "name": "Ixigo",
+   "merchant_norm": "ixigo",
+   "category": "travel",
+   "aliases": [
+    "ixigo"
+   ]
+  },
+  {
+   "name": "RedBus",
+   "merchant_norm": "redbus",
+   "category": "travel",
+   "aliases": [
+    "redbus"
+   ]
+  },
+  {
+   "name": "AbhiBus",
+   "merchant_norm": "abhibus",
+   "category": "travel",
+   "aliases": [
+    "abhibus"
+   ]
+  },
+  {
+   "name": "Uber",
+   "merchant_norm": "uber",
+   "category": "travel",
+   "aliases": [
+    "uber"
+   ]
+  },
+  {
+   "name": "Ola",
+   "merchant_norm": "ola",
+   "category": "travel",
+   "aliases": [
+    "ola"
+   ]
+  },
+  {
+   "name": "Rapido",
+   "merchant_norm": "rapido",
+   "category": "travel",
+   "aliases": [
+    "rapido"
+   ]
+  },
+  {
+   "name": "BluSmart",
+   "merchant_norm": "blusmart",
+   "category": "travel",
+   "aliases": [
+    "blusmart"
+   ]
+  },
+  {
+   "name": "Namma Yatri",
+   "merchant_norm": "namma-yatri",
+   "category": "travel",
+   "aliases": [
+    "namma yatri",
+    "nammayatri"
+   ]
+  },
+  {
+   "name": "Zoomcar",
+   "merchant_norm": "zoomcar",
+   "category": "travel",
+   "aliases": [
+    "zoomcar"
+   ]
+  },
+  {
+   "name": "Delhi Metro",
+   "merchant_norm": "delhi-metro",
+   "category": "travel",
+   "aliases": [
+    "delhi metro",
+    "delhimetro"
+   ]
+  },
+  {
+   "name": "Mumbai Metro",
+   "merchant_norm": "mumbai-metro",
+   "category": "travel",
+   "aliases": [
+    "mumbai metro",
+    "mumbaimetro"
+   ]
+  },
+  {
+   "name": "Thomas Cook",
+   "merchant_norm": "thomas-cook",
+   "category": "travel",
+   "aliases": [
+    "thomas cook",
+    "thomascook"
+   ]
+  },
+  {
+   "name": "SOTC",
+   "merchant_norm": "sotc",
+   "category": "travel",
+   "aliases": [
+    "sotc"
+   ]
+  },
+  {
+   "name": "Indian Railways",
+   "merchant_norm": "indian-railways",
+   "category": "travel",
+   "aliases": [
+    "indian railways",
+    "indianrailways"
+   ]
+  },
+  {
+   "name": "Indian Oil",
+   "merchant_norm": "indian-oil",
+   "category": "fuel",
+   "aliases": [
+    "indian oil",
+    "indianoil",
+    "iocl"
+   ]
+  },
+  {
+   "name": "Bharat Petroleum",
+   "merchant_norm": "bharat-petroleum",
+   "category": "fuel",
+   "aliases": [
+    "bharat petroleum",
+    "bharatpetroleum",
+    "bpcl"
+   ]
+  },
+  {
+   "name": "Hindustan Petroleum",
+   "merchant_norm": "hindustan-petroleum",
+   "category": "fuel",
+   "aliases": [
+    "hindustan petroleum",
+    "hindustanpetroleum",
+    "hpcl"
+   ]
+  },
+  {
+   "name": "Shell",
+   "merchant_norm": "shell",
+   "category": "fuel",
+   "aliases": [
+    "shell"
+   ]
+  },
+  {
+   "name": "Nayara Energy",
+   "merchant_norm": "nayara-energy",
+   "category": "fuel",
+   "aliases": [
+    "nayara energy",
+    "nayaraenergy"
+   ]
+  },
+  {
+   "name": "Jio-bp",
+   "merchant_norm": "jio-bp",
+   "category": "fuel",
+   "aliases": [
+    "jio bp",
+    "jiobp"
+   ]
+  },
+  {
+   "name": "Reliance Petroleum",
+   "merchant_norm": "reliance-petroleum",
+   "category": "fuel",
+   "aliases": [
+    "reliance petroleum",
+    "reliancepetroleum"
+   ]
+  },
+  {
+   "name": "Tata Power",
+   "merchant_norm": "tata-power",
+   "category": "utilities",
+   "aliases": [
+    "tata power",
+    "tatapower"
+   ]
+  },
+  {
+   "name": "Adani Electricity",
+   "merchant_norm": "adani-electricity",
+   "category": "utilities",
+   "aliases": [
+    "adani electricity",
+    "adanielectricity"
+   ]
+  },
+  {
+   "name": "BESCOM",
+   "merchant_norm": "bescom",
+   "category": "utilities",
+   "aliases": [
+    "bescom"
+   ]
+  },
+  {
+   "name": "MSEDCL",
+   "merchant_norm": "msedcl",
+   "category": "utilities",
+   "aliases": [
+    "msedcl"
+   ]
+  },
+  {
+   "name": "BSES",
+   "merchant_norm": "bses",
+   "category": "utilities",
+   "aliases": [
+    "bses"
+   ]
+  },
+  {
+   "name": "TNEB",
+   "merchant_norm": "tneb",
+   "category": "utilities",
+   "aliases": [
+    "tneb"
+   ]
+  },
+  {
+   "name": "Tata Play",
+   "merchant_norm": "tata-play",
+   "category": "utilities",
+   "aliases": [
+    "tata play",
+    "tataplay"
+   ]
+  },
+  {
+   "name": "Airtel",
+   "merchant_norm": "airtel",
+   "category": "utilities",
+   "aliases": [
+    "airtel",
+    "airtel xstream",
+    "bharti airtel"
+   ]
+  },
+  {
+   "name": "Jio",
+   "merchant_norm": "jio",
+   "category": "utilities",
+   "aliases": [
+    "jio",
+    "jiofiber",
+    "reliance jio"
+   ]
+  },
+  {
+   "name": "Vodafone Idea",
+   "merchant_norm": "vodafone-idea",
+   "category": "utilities",
+   "aliases": [
+    "vodafone",
+    "vodafone idea",
+    "vodafoneidea"
+   ]
+  },
+  {
+   "name": "Vi",
+   "merchant_norm": "vi",
+   "category": "utilities",
+   "aliases": [
+    "vi"
+   ]
+  },
+  {
+   "name": "BSNL",
+   "merchant_norm": "bsnl",
+   "category": "utilities",
+   "aliases": [
+    "bsnl"
+   ]
+  },
+  {
+   "name": "ACT Fibernet",
+   "merchant_norm": "act-fibernet",
+   "category": "utilities",
+   "aliases": [
+    "act fibernet",
+    "actfibernet"
+   ]
+  },
+  {
+   "name": "Hathway",
+   "merchant_norm": "hathway",
+   "category": "utilities",
+   "aliases": [
+    "hathway"
+   ]
+  },
+  {
+   "name": "Mahanagar Gas",
+   "merchant_norm": "mahanagar-gas",
+   "category": "utilities",
+   "aliases": [
+    "mahanagar gas",
+    "mahanagargas"
+   ]
+  },
+  {
+   "name": "Indraprastha Gas",
+   "merchant_norm": "indraprastha-gas",
+   "category": "utilities",
+   "aliases": [
+    "indraprastha gas",
+    "indraprasthagas"
+   ]
+  },
+  {
+   "name": "Bharat Gas",
+   "merchant_norm": "bharat-gas",
+   "category": "utilities",
+   "aliases": [
+    "bharat gas",
+    "bharatgas"
+   ]
+  },
+  {
+   "name": "HP Gas",
+   "merchant_norm": "hp-gas",
+   "category": "utilities",
+   "aliases": [
+    "hp gas",
+    "hpgas"
+   ]
+  },
+  {
+   "name": "Indane",
+   "merchant_norm": "indane",
+   "category": "utilities",
+   "aliases": [
+    "indane"
+   ]
+  },
+  {
+   "name": "Delhi Jal Board",
+   "merchant_norm": "delhi-jal-board",
+   "category": "utilities",
+   "aliases": [
+    "delhi jal board",
+    "delhijalboard"
+   ]
+  },
+  {
+   "name": "Excitel",
+   "merchant_norm": "excitel",
+   "category": "utilities",
+   "aliases": [
+    "excitel"
+   ]
+  },
+  {
+   "name": "Dish TV",
+   "merchant_norm": "dish-tv",
+   "category": "utilities",
+   "aliases": [
+    "dish tv",
+    "dishtv"
+   ]
+  },
+  {
+   "name": "Sun Direct",
+   "merchant_norm": "sun-direct",
+   "category": "utilities",
+   "aliases": [
+    "sun direct",
+    "sundirect"
+   ]
+  },
+  {
+   "name": "BookMyShow",
+   "merchant_norm": "bookmyshow",
+   "category": "entertainment",
+   "aliases": [
+    "bookmyshow"
+   ]
+  },
+  {
+   "name": "PVR",
+   "merchant_norm": "pvr",
+   "category": "entertainment",
+   "aliases": [
+    "pvr"
+   ]
+  },
+  {
+   "name": "INOX",
+   "merchant_norm": "inox",
+   "category": "entertainment",
+   "aliases": [
+    "inox"
+   ]
+  },
+  {
+   "name": "Cinepolis",
+   "merchant_norm": "cinepolis",
+   "category": "entertainment",
+   "aliases": [
+    "cinepolis"
+   ]
+  },
+  {
+   "name": "Netflix",
+   "merchant_norm": "netflix",
+   "category": "entertainment",
+   "aliases": [
+    "netflix"
+   ]
+  },
+  {
+   "name": "Amazon Prime Video",
+   "merchant_norm": "amazon-prime-video",
+   "category": "entertainment",
+   "aliases": [
+    "amazon prime video",
+    "amazonprimevideo",
+    "prime video",
+    "primevideo"
+   ]
+  },
+  {
+   "name": "Disney+ Hotstar",
+   "merchant_norm": "disney-plus-hotstar",
+   "category": "entertainment",
+   "aliases": [
+    "disney plus hotstar",
+    "disneyplushotstar",
+    "hotstar"
+   ]
+  },
+  {
+   "name": "JioCinema",
+   "merchant_norm": "jiocinema",
+   "category": "entertainment",
+   "aliases": [
+    "jiocinema"
+   ]
+  },
+  {
+   "name": "Spotify",
+   "merchant_norm": "spotify",
+   "category": "entertainment",
+   "aliases": [
+    "spotify"
+   ]
+  },
+  {
+   "name": "YouTube Premium",
+   "merchant_norm": "youtube-premium",
+   "category": "entertainment",
+   "aliases": [
+    "youtube premium",
+    "youtubepremium"
+   ]
+  },
+  {
+   "name": "SonyLIV",
+   "merchant_norm": "sonyliv",
+   "category": "entertainment",
+   "aliases": [
+    "sonyliv"
+   ]
+  },
+  {
+   "name": "ZEE5",
+   "merchant_norm": "zee5",
+   "category": "entertainment",
+   "aliases": [
+    "zee5"
+   ]
+  },
+  {
+   "name": "Apple Music",
+   "merchant_norm": "apple-music",
+   "category": "entertainment",
+   "aliases": [
+    "apple music",
+    "applemusic"
+   ]
+  },
+  {
+   "name": "Gaana",
+   "merchant_norm": "gaana",
+   "category": "entertainment",
+   "aliases": [
+    "gaana"
+   ]
+  },
+  {
+   "name": "Wonderla",
+   "merchant_norm": "wonderla",
+   "category": "entertainment",
+   "aliases": [
+    "wonderla"
+   ]
+  },
+  {
+   "name": "Imagicaa",
+   "merchant_norm": "imagicaa",
+   "category": "entertainment",
+   "aliases": [
+    "imagicaa"
+   ]
+  },
+  {
+   "name": "District",
+   "merchant_norm": "district",
+   "category": "entertainment",
+   "aliases": [
+    "district"
+   ]
+  },
+  {
+   "name": "Paytm Insider",
+   "merchant_norm": "paytm-insider",
+   "category": "entertainment",
+   "aliases": [
+    "paytm insider",
+    "paytminsider"
+   ]
+  },
+  {
+   "name": "Steam",
+   "merchant_norm": "steam",
+   "category": "entertainment",
+   "aliases": [
+    "steam"
+   ]
+  },
+  {
+   "name": "PlayStation Store",
+   "merchant_norm": "playstation-store",
+   "category": "entertainment",
+   "aliases": [
+    "playstation store",
+    "playstationstore"
+   ]
+  },
+  {
+   "name": "Apollo Pharmacy",
+   "merchant_norm": "apollo-pharmacy",
+   "category": "healthcare",
+   "aliases": [
+    "apollo pharmacy",
+    "apollopharmacy"
+   ]
+  },
+  {
+   "name": "MedPlus",
+   "merchant_norm": "medplus",
+   "category": "healthcare",
+   "aliases": [
+    "medplus"
+   ]
+  },
+  {
+   "name": "Practo",
+   "merchant_norm": "practo",
+   "category": "healthcare",
+   "aliases": [
+    "practo"
+   ]
+  },
+  {
+   "name": "Tata 1mg",
+   "merchant_norm": "tata-1mg",
+   "category": "healthcare",
+   "aliases": [
+    "1mg",
+    "tata 1mg",
+    "tata1mg"
+   ]
+  },
+  {
+   "name": "Apollo Hospitals",
+   "merchant_norm": "apollo-hospitals",
+   "category": "healthcare",
+   "aliases": [
+    "apollo hospitals",
+    "apollohospitals"
+   ]
+  },
+  {
+   "name": "Fortis",
+   "merchant_norm": "fortis",
+   "category": "healthcare",
+   "aliases": [
+    "fortis"
+   ]
+  },
+  {
+   "name": "Max Healthcare",
+   "merchant_norm": "max-healthcare",
+   "category": "healthcare",
+   "aliases": [
+    "max healthcare",
+    "maxhealthcare"
+   ]
+  },
+  {
+   "name": "Manipal Hospitals",
+   "merchant_norm": "manipal-hospitals",
+   "category": "healthcare",
+   "aliases": [
+    "manipal hospitals",
+    "manipalhospitals"
+   ]
+  },
+  {
+   "name": "Narayana Health",
+   "merchant_norm": "narayana-health",
+   "category": "healthcare",
+   "aliases": [
+    "narayana health",
+    "narayanahealth"
+   ]
+  },
+  {
+   "name": "Thyrocare",
+   "merchant_norm": "thyrocare",
+   "category": "healthcare",
+   "aliases": [
+    "thyrocare"
+   ]
+  },
+  {
+   "name": "Dr Lal PathLabs",
+   "merchant_norm": "dr-lal-pathlabs",
+   "category": "healthcare",
+   "aliases": [
+    "dr lal pathlabs",
+    "drlalpathlabs"
+   ]
+  },
+  {
+   "name": "Wellness Forever",
+   "merchant_norm": "wellness-forever",
+   "category": "healthcare",
+   "aliases": [
+    "wellness forever",
+    "wellnessforever"
+   ]
+  },
+  {
+   "name": "Cult.fit",
+   "merchant_norm": "cult-fit",
+   "category": "entertainment",
+   "aliases": [
+    "cult fit",
+    "cultfit"
+   ]
+  },
+  {
+   "name": "HealthifyMe",
+   "merchant_norm": "healthifyme",
+   "category": "healthcare",
+   "aliases": [
+    "healthifyme"
+   ]
+  },
+  {
+   "name": "LIC",
+   "merchant_norm": "lic",
+   "category": "insurance",
+   "aliases": [
+    "lic"
+   ]
+  },
+  {
+   "name": "HDFC Life",
+   "merchant_norm": "hdfc-life",
+   "category": "insurance",
+   "aliases": [
+    "hdfc life",
+    "hdfclife"
+   ]
+  },
+  {
+   "name": "ICICI Prudential",
+   "merchant_norm": "icici-prudential",
+   "category": "insurance",
+   "aliases": [
+    "icici prudential",
+    "iciciprudential"
+   ]
+  },
+  {
+   "name": "SBI Life",
+   "merchant_norm": "sbi-life",
+   "category": "insurance",
+   "aliases": [
+    "sbi life",
+    "sbilife"
+   ]
+  },
+  {
+   "name": "Star Health",
+   "merchant_norm": "star-health",
+   "category": "insurance",
+   "aliases": [
+    "star health",
+    "starhealth"
+   ]
+  },
+  {
+   "name": "Niva Bupa",
+   "merchant_norm": "niva-bupa",
+   "category": "insurance",
+   "aliases": [
+    "niva bupa",
+    "nivabupa"
+   ]
+  },
+  {
+   "name": "Care Health",
+   "merchant_norm": "care-health",
+   "category": "insurance",
+   "aliases": [
+    "care health",
+    "carehealth"
+   ]
+  },
+  {
+   "name": "Acko",
+   "merchant_norm": "acko",
+   "category": "insurance",
+   "aliases": [
+    "acko"
+   ]
+  },
+  {
+   "name": "Digit Insurance",
+   "merchant_norm": "digit-insurance",
+   "category": "insurance",
+   "aliases": [
+    "digit insurance",
+    "digitinsurance"
+   ]
+  },
+  {
+   "name": "PolicyBazaar",
+   "merchant_norm": "policybazaar",
+   "category": "insurance",
+   "aliases": [
+    "policybazaar"
+   ]
+  },
+  {
+   "name": "Bajaj Allianz",
+   "merchant_norm": "bajaj-allianz",
+   "category": "insurance",
+   "aliases": [
+    "bajaj allianz",
+    "bajajallianz"
+   ]
+  },
+  {
+   "name": "Tata AIG",
+   "merchant_norm": "tata-aig",
+   "category": "insurance",
+   "aliases": [
+    "tata aig",
+    "tataaig"
+   ]
+  },
+  {
+   "name": "Max Life",
+   "merchant_norm": "max-life",
+   "category": "insurance",
+   "aliases": [
+    "max life",
+    "maxlife"
+   ]
+  },
+  {
+   "name": "Byju's",
+   "merchant_norm": "byjus",
+   "category": "education",
+   "aliases": [
+    "byjus"
+   ]
+  },
+  {
+   "name": "Unacademy",
+   "merchant_norm": "unacademy",
+   "category": "education",
+   "aliases": [
+    "unacademy"
+   ]
+  },
+  {
+   "name": "Vedantu",
+   "merchant_norm": "vedantu",
+   "category": "education",
+   "aliases": [
+    "vedantu"
+   ]
+  },
+  {
+   "name": "upGrad",
+   "merchant_norm": "upgrad",
+   "category": "education",
+   "aliases": [
+    "upgrad"
+   ]
+  },
+  {
+   "name": "Coursera",
+   "merchant_norm": "coursera",
+   "category": "education",
+   "aliases": [
+    "coursera"
+   ]
+  },
+  {
+   "name": "Udemy",
+   "merchant_norm": "udemy",
+   "category": "education",
+   "aliases": [
+    "udemy"
+   ]
+  },
+  {
+   "name": "Physics Wallah",
+   "merchant_norm": "physics-wallah",
+   "category": "education",
+   "aliases": [
+    "physics wallah",
+    "physicswallah"
+   ]
+  },
+  {
+   "name": "Simplilearn",
+   "merchant_norm": "simplilearn",
+   "category": "education",
+   "aliases": [
+    "simplilearn"
+   ]
+  },
+  {
+   "name": "Great Learning",
+   "merchant_norm": "great-learning",
+   "category": "education",
+   "aliases": [
+    "great learning",
+    "greatlearning"
+   ]
+  },
+  {
+   "name": "Allen",
+   "merchant_norm": "allen",
+   "category": "education",
+   "aliases": [
+    "allen"
+   ]
+  },
+  {
+   "name": "Aakash",
+   "merchant_norm": "aakash",
+   "category": "education",
+   "aliases": [
+    "aakash"
+   ]
+  },
+  {
+   "name": "Paytm Wallet",
+   "merchant_norm": "paytm-wallet",
+   "category": "wallet_load",
+   "aliases": [
+    "paytm wallet",
+    "paytmwallet"
+   ]
+  },
+  {
+   "name": "PhonePe Wallet",
+   "merchant_norm": "phonepe-wallet",
+   "category": "wallet_load",
+   "aliases": [
+    "phonepe wallet",
+    "phonepewallet"
+   ]
+  },
+  {
+   "name": "Amazon Pay Balance",
+   "merchant_norm": "amazon-pay-balance",
+   "category": "wallet_load",
+   "aliases": [
+    "amazon pay balance",
+    "amazonpaybalance"
+   ]
+  },
+  {
+   "name": "Mobikwik",
+   "merchant_norm": "mobikwik",
+   "category": "wallet_load",
+   "aliases": [
+    "mobikwik"
+   ]
+  },
+  {
+   "name": "Freecharge",
+   "merchant_norm": "freecharge",
+   "category": "wallet_load",
+   "aliases": [
+    "freecharge"
+   ]
+  },
+  {
+   "name": "Ola Money",
+   "merchant_norm": "ola-money",
+   "category": "wallet_load",
+   "aliases": [
+    "ola money",
+    "olamoney"
+   ]
+  },
+  {
+   "name": "Airtel Payments Bank",
+   "merchant_norm": "airtel-payments-bank",
+   "category": "wallet_load",
+   "aliases": [
+    "airtel payments bank",
+    "airtelpaymentsbank"
+   ]
+  },
+  {
+   "name": "NoBroker",
+   "merchant_norm": "nobroker",
+   "category": "rent",
+   "aliases": [
+    "nobroker"
+   ]
+  },
+  {
+   "name": "RedGirraffe",
+   "merchant_norm": "redgirraffe",
+   "category": "rent",
+   "aliases": [
+    "redgirraffe"
+   ]
+  },
+  {
+   "name": "CRED RentPay",
+   "merchant_norm": "cred-rentpay",
+   "category": "rent",
+   "aliases": [
+    "cred rentpay",
+    "credrentpay"
+   ]
+  },
+  {
+   "name": "Housing.com Pay Rent",
+   "merchant_norm": "housing-com-pay-rent",
+   "category": "rent",
+   "aliases": [
+    "housing com pay rent",
+    "housingcompayrent"
+   ]
+  },
+  {
+   "name": "Magicbricks Pay Rent",
+   "merchant_norm": "magicbricks-pay-rent",
+   "category": "rent",
+   "aliases": [
+    "magicbricks pay rent",
+    "magicbrickspayrent"
+   ]
+  },
+  {
+   "name": "NestAway",
+   "merchant_norm": "nestaway",
+   "category": "rent",
+   "aliases": [
+    "nestaway"
+   ]
+  },
+  {
+   "name": "Stanza Living",
+   "merchant_norm": "stanza-living",
+   "category": "rent",
+   "aliases": [
+    "stanza living",
+    "stanzaliving"
+   ]
+  },
+  {
+   "name": "Zolo",
+   "merchant_norm": "zolo",
+   "category": "rent",
+   "aliases": [
+    "zolo"
+   ]
+  },
+  {
+   "name": "Income Tax",
+   "merchant_norm": "income-tax",
+   "category": "government",
+   "aliases": [
+    "income tax",
+    "incometax"
+   ]
+  },
+  {
+   "name": "GST Payment",
+   "merchant_norm": "gst-payment",
+   "category": "government",
+   "aliases": [
+    "gst payment",
+    "gstpayment"
+   ]
+  },
+  {
+   "name": "Passport Seva",
+   "merchant_norm": "passport-seva",
+   "category": "government",
+   "aliases": [
+    "passport seva",
+    "passportseva"
+   ]
+  },
+  {
+   "name": "Parivahan",
+   "merchant_norm": "parivahan",
+   "category": "government",
+   "aliases": [
+    "parivahan"
+   ]
+  },
+  {
+   "name": "MCD Property Tax",
+   "merchant_norm": "mcd-property-tax",
+   "category": "government",
+   "aliases": [
+    "mcd property tax",
+    "mcdpropertytax"
+   ]
+  },
+  {
+   "name": "BBMP Property Tax",
+   "merchant_norm": "bbmp-property-tax",
+   "category": "government",
+   "aliases": [
+    "bbmp property tax",
+    "bbmppropertytax"
+   ]
+  },
+  {
+   "name": "DigiLocker",
+   "merchant_norm": "digilocker",
+   "category": "government",
+   "aliases": [
+    "digilocker"
+   ]
+  },
+  {
+   "name": "e-Challan",
+   "merchant_norm": "e-challan",
+   "category": "government",
+   "aliases": [
+    "e challan",
+    "echallan"
+   ]
+  },
+  {
+   "name": "FASTag",
+   "merchant_norm": "fastag",
+   "category": "tolls",
+   "aliases": [
+    "fastag"
+   ]
+  },
+  {
+   "name": "NHAI",
+   "merchant_norm": "nhai",
+   "category": "tolls",
+   "aliases": [
+    "nhai"
+   ]
+  },
+  {
+   "name": "Paytm FASTag",
+   "merchant_norm": "paytm-fastag",
+   "category": "tolls",
+   "aliases": [
+    "paytm fastag",
+    "paytmfastag"
+   ]
+  },
+  {
+   "name": "ICICI FASTag",
+   "merchant_norm": "icici-fastag",
+   "category": "tolls",
+   "aliases": [
+    "icici fastag",
+    "icicifastag"
+   ]
+  },
+  {
+   "name": "IDFC FASTag",
+   "merchant_norm": "idfc-fastag",
+   "category": "tolls",
+   "aliases": [
+    "idfc fastag",
+    "idfcfastag"
+   ]
+  },
+  {
+   "name": "GiveIndia",
+   "merchant_norm": "giveindia",
+   "category": "charity",
+   "aliases": [
+    "giveindia"
+   ]
+  },
+  {
+   "name": "Ketto",
+   "merchant_norm": "ketto",
+   "category": "charity",
+   "aliases": [
+    "ketto"
+   ]
+  },
+  {
+   "name": "Milaap",
+   "merchant_norm": "milaap",
+   "category": "charity",
+   "aliases": [
+    "milaap"
+   ]
+  },
+  {
+   "name": "Akshaya Patra",
+   "merchant_norm": "akshaya-patra",
+   "category": "charity",
+   "aliases": [
+    "akshaya patra",
+    "akshayapatra"
+   ]
+  },
+  {
+   "name": "CRY",
+   "merchant_norm": "cry",
+   "category": "charity",
+   "aliases": [
+    "cry"
+   ]
+  },
+  {
+   "name": "HelpAge India",
+   "merchant_norm": "helpage-india",
+   "category": "charity",
+   "aliases": [
+    "helpage india",
+    "helpageindia"
+   ]
+  }
+ ]
+}

@@ -175,3 +175,42 @@ export type WalletCard = {
 };
 
 export type Me = { id: number; email: string; created_at: string };
+
+// F5: best card for a purchase. Every number comes from core's engine; `less_than_best` too.
+export type RecommendStep = { rule_key: string; description: string; delta: number };
+
+export type CardOption = {
+  rank: number;
+  wallet_card_id: number;
+  card: { slug: string; name: string; issuer: string };
+  nickname: string | null;
+  rule_version: number;
+  earned: number;
+  unit: "points" | "cashback";
+  value: number;
+  redemption_key: string;
+  redemption_type: string;
+  preferred_redemption: boolean;
+  less_than_best: number;
+  applied_rule_keys: string[];
+  caps_hit: string[];
+  milestones_reached: string[];
+  explanation: RecommendStep[];
+  sources: PublicSource[];
+  assumptions: string[];
+};
+
+export type Recommendation = {
+  merchant_name: string | null;
+  merchant_norm: string | null;
+  category: string | null;
+  category_source: "you" | "dictionary" | "admin" | "llm" | "unknown";
+  needs_category: boolean;
+  amount: number;
+  channel: string;
+  international: boolean;
+  date: string;
+  reason: string;
+  cards: CardOption[];
+  unverified: { wallet_card_id: number; card: { slug: string; name: string; issuer: string }; nickname: string | null; why: string }[];
+};

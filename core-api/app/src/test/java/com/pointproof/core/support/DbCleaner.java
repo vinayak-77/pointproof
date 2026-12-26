@@ -10,7 +10,7 @@ public final class DbCleaner {
 
     public static void clean(JdbcClient jdbc) {
         jdbc.sql("""
-                TRUNCATE account_deletion_log, wallet_card, refresh_token, email_code, app_user, llm_call, golden_example, review_event, review_item, rule_source, rule_set, outbox,
+                TRUNCATE spend, merchant_category, account_deletion_log, wallet_card, refresh_token, email_code, app_user, llm_call, golden_example, review_event, review_item, rule_source, rule_set, outbox,
                     source_document, card_source, job, refresh, card RESTART IDENTITY CASCADE""").update();
     }
 }
