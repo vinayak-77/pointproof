@@ -206,7 +206,7 @@ FALLBACK = (
     "rewards engine worked out."
 )
 NOTHING = (
-    "I could not answer that with figures I can check. The best-card form on the Ask page "
+    "I could not answer that from the bank terms I can check. The best-card form on the Ask page "
     "works out each card's reward from the banks' terms."
 )
 

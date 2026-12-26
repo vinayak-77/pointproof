@@ -113,7 +113,7 @@ A connection error is retried by the job queue; a 4xx fails the job for good. Ca
 `local/pointproof-qwen3-8b` at $0.
 
 What keeps a small model safe is after the call: quotes against the text, amounts against the statement, figures in chat
-against the engine's output, and a person's approval.
+against the engine's output, no chat answer before a lookup (D13), and a person's approval.
 
 ## E. Statements
 

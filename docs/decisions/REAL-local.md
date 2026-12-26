@@ -149,3 +149,29 @@ fictional localhost demo of the same day (PR #26). Made by Claude, open for his 
   1. Run them once at startup. Not chosen: Docker keeps running while a laptop sleeps, so there may be no startup.
   2. A scheduler that stores missed runs, such as Quartz. Not chosen: new tables for what one row already does.
 - **Revisit if:** a job is added that is not safe to repeat.
+
+### D13. A chat answer counts only after the model has looked something up
+
+- **Area:** AI
+- **Decision:** a reply written before any tool ran is sent back once with "look it up". A second one is replaced by the
+  standard reply. Two replies are allowed without a lookup: a question back to the person, and declining a question that
+  has no card word in it (fee, lounge, points and so on).
+- **Why:** the check on figures compares a reply with what the tools returned. A reply with no number and no source, such
+  as "both cards give lounge access", had nothing to compare, so it would have been shown.
+- **Alternatives considered:**
+  1. Only a stricter prompt. Not chosen alone: the small model still skipped its tools sometimes.
+  2. Force a tool call on every question. Not chosen: Ollama's Claude-compatible endpoint does not enforce it, and a
+     question about shares needs no lookup.
+  3. Always search the terms before the model runs. Not chosen: slower on a laptop for questions that never need it.
+- **Revisit if:** chat moves to the paid model and this never triggers.
+
+### D14. A chat that has just started stays on screen when it gets its address
+
+- **Area:** frontend
+- **Decision:** `Chat.tsx` starts afresh for another chat, but not when the chat started on this page receives its id.
+- **Why:** the page refreshed after the first answer and rebuilt the chat, which closed an open source and could lose a
+  follow-up already sent (C11).
+- **Alternatives considered:**
+  1. Do not refresh after an answer. Not chosen: the list of earlier chats and the question count would go stale.
+  2. Never start afresh. Not chosen: "New chat" would keep showing the old one.
+- **Revisit if:** each chat gets its own route.

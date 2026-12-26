@@ -11,7 +11,7 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from app.chat.agent import MAX_ROUNDS, UNAVAILABLE, ChatAgent, Event
+from app.chat.agent import DECLINE, MAX_ROUNDS, UNAVAILABLE, ChatAgent, Event
 from app.chat.api import agent_factory
 from app.chat.grounding import Evidence, check, numbers, rupees, template
 from app.chat.tools import ToolResult
@@ -407,3 +407,53 @@ async def test_a_model_that_is_not_running_is_an_apology_not_a_crash() -> None:
 
     events = await run(local_agent(FakeCore(), missing), "Which card at Starbucks?")
     assert answer_of(events)["text"] == UNAVAILABLE
+
+
+def say(text: str) -> dict[str, Any]:
+    return {"stop_reason": "end_turn", "content": [{"type": "text", "text": text}]}
+
+
+@pytest.mark.anyio
+async def test_an_answer_from_memory_is_sent_back_to_look_it_up(tmp_path: Path) -> None:
+    write_case(tmp_path, "default", "", [say("Both cards give lounge access.")] * 2)
+    core = FakeCore()
+    a, client = agent(core, tmp_path)
+    answer = answer_of(await run(a, "Do my cards give airport lounge access?"))
+    # No number and no source, so only the missing lookup gives it away.
+    assert answer["outcome"] == "template"
+    assert "lounge access" not in answer["text"]
+    assert len(core.llm_calls) == 2
+
+
+@pytest.mark.anyio
+async def test_a_refusal_of_a_card_question_is_asked_about_again(tmp_path: Path) -> None:
+    refusal = DECLINE
+    write_case(tmp_path, "default", "", [say(refusal)] * 2)
+    core = FakeCore()
+    a, _ = agent(core, tmp_path)
+    await run(a, "Do my cards give airport lounge access?")
+    assert len(core.llm_calls) == 2
+    core.llm_calls.clear()
+    assert answer_of(await run(a, "Should I invest in gold?"))["outcome"] == "declined"
+    assert len(core.llm_calls) == 1
+
+
+@pytest.mark.anyio
+async def test_a_question_back_to_the_person_needs_no_lookup(tmp_path: Path) -> None:
+    write_case(tmp_path, "default", "", [say("Which merchant is it?")])
+    core = FakeCore()
+    a, _ = agent(core, tmp_path)
+    assert answer_of(await run(a, "Which card is best?"))["text"] == "Which merchant is it?"
+    assert len(core.llm_calls) == 1
+
+
+@pytest.mark.anyio
+async def test_after_being_sent_back_the_model_can_look_and_answer(tmp_path: Path) -> None:
+    write_case(tmp_path, "default", "", [say("Use any card.")])
+    looked = [recommend_step(), say("Demo Bank Gold earns ₹80.00 there.")]
+    write_case(tmp_path, "looked", "without looking anything up", looked)
+    core = FakeCore()
+    a, _ = agent(core, tmp_path)
+    answer = answer_of(await run(a, "Which card for ₹1,500 at Starbucks?"))
+    assert answer["outcome"] == "grounded"
+    assert "₹80.00" in answer["text"]

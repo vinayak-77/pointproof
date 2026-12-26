@@ -99,3 +99,27 @@ found the first time every service ran together.
 - **What we tried:** a test that queues a job first and starts the worker second.
 - **Resolution:** the group starts at `0`. An existing group keeps its place, and jobs are safe to receive twice.
 - **Lesson:** test the empty first start; it happens once per server and never in development.
+
+## C10. The small model answered without looking anything up
+
+- **Task:** asking the real model three questions in the browser, 2026-12-26
+- **Problem:** "Do my cards give airport lounge access?" ended in the standard reply. A replay showed no tool call at all
+  and made-up sources such as `[ref:terms/12345]`. Asked again without earlier messages, it said the question was off
+  topic.
+- **Why it was hard:** the check had done its job, so nothing wrong was shown. Reading why it passed or failed showed a
+  gap: a made-up answer with no number and no source would have been let through. Recorded answers always call their
+  tools, so no test could show this.
+- **What we tried:** naming benefits and terms in the prompt.
+- **Resolution:** a reply before any lookup is sent back once, then replaced ([D13](../decisions/REAL-local.md)).
+- **Lesson:** a check that compares claims with evidence must also ask whether there is any evidence.
+
+## C11. The first answer's source sheet closed by itself
+
+- **Task:** GitHub checks of PR #27, 2026-12-26
+- **Problem:** two chat browser tests failed in one of two runs of the same commit, and passed locally.
+- **Why it was hard:** it looked like a slow test machine. The failure was real: after the first answer the page refreshed,
+  the chat went from "new" to its own id, and React rebuilt it. Anyone who opened a source in that moment lost it.
+- **What we tried:** reading which element disappeared, rather than raising the time limit.
+- **Resolution:** the chat keeps its place ([D14](../decisions/REAL-local.md)); the test now waits for that refresh with
+  the sheet open.
+- **Lesson:** a test that fails sometimes may be describing something users see sometimes.
