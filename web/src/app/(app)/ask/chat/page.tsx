@@ -65,7 +65,7 @@ async function ChatScreen({ searchParams }: { searchParams: Search }) {
         </Link>
       </p>
 
-      <Chat key={thread?.id ?? "new"} status={status} thread={thread} />
+      <Chat status={status} thread={thread} />
 
       {!thread && past.length > 0 ? (
         <section aria-labelledby="past-title" className="mt-12">

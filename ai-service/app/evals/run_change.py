@@ -78,7 +78,7 @@ async def demo_bank_labels() -> dict[str, Any]:
     new = (TERMS / "demo-bank-gold-2027.txt").read_text()
     case = score_case({"id": "demo-bank-gold", "old": old, "new": new, "expect": DEMO_EXPECT})
     classifier = ChangeClassifier(
-        MockAnthropic("change"), _NoCore(), get_models(), Decimal("0"), mocked=True
+        MockAnthropic("change"), _NoCore(), get_models(), Decimal("0"), free_model="mock"
     )
     labelled, model = await classifier.label(diff(old, new), job_id=0)
     right = 0

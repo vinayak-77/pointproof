@@ -1,4 +1,4 @@
-# The demo images (infra/demo) are built from the repository root.
+# The images in infra/local are built from the repository root.
 **/.env
 **/.git
 **/build

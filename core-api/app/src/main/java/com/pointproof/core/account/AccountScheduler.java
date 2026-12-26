@@ -21,12 +21,13 @@ public class AccountScheduler {
         this.purge = purge;
     }
 
-    @Scheduled(cron = "0 30 3 * * *", zone = "Asia/Kolkata")
+    // Every hour from then on: a computer that was asleep catches up, and a repeat on the same day does nothing.
+    @Scheduled(cron = "0 30 3-23 * * *", zone = "Asia/Kolkata")
     void daily() {
         try {
             log.info("account purge: {} removed", purge.purgeDue());
         } catch (RuntimeException e) {
-            log.error("account purge failed, will run again tomorrow", e);
+            log.error("account purge failed, will run again in an hour", e);
         }
     }
 }

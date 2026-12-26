@@ -62,7 +62,20 @@ async def test_stores_raw_once_and_reports_document(fake_core) -> None:
         "kind": "html",
         "sha256": SHA,
         "object_key": f"raw/{SHA}",
+        "text_sha256": body["text_sha256"],
     }
+
+
+@pytest.mark.anyio
+async def test_a_hidden_id_changes_the_bytes_but_not_the_text_hash(fake_core) -> None:
+    sent = []
+    for nonce in ("a1", "b2"):
+        page = f'<script nonce="{nonce}">x="{nonce}"</script>{BODY}'
+        h, _, core = handler(fake_core, {PAGE: html(page)})
+        await h(job())
+        sent.append(core.calls[0][2])
+    assert sent[0]["sha256"] != sent[1]["sha256"]
+    assert sent[0]["text_sha256"] == sent[1]["text_sha256"]
 
 
 @pytest.mark.anyio

@@ -250,7 +250,7 @@ flowchart LR
 
 **Why:** the core everyday question, answered at no LLM cost.
 **Depends on:** F1, F2, F3. **Estimate:** 1 week.
-**Status:** Built 2026-12-17, in review. Decisions: [`docs/decisions/F5-best-card.md`](../decisions/F5-best-card.md). Explainer: [`docs/explainers/F5-best-card.md`](../explainers/F5-best-card.md). Not built yet: the model call for unknown merchants (waits for the R1 budget guard).
+**Status:** Built 2026-12-17, merged 2026-12-26. Decisions: [`docs/decisions/F5-best-card.md`](../decisions/F5-best-card.md). Explainer: [`docs/explainers/F5-best-card.md`](../explainers/F5-best-card.md). Not built yet: the model call for unknown merchants (waits for the R1 budget guard).
 
 **Flow (user):** Ask tab → type a merchant or pick a category, and enter an amount → see the best card, points and rupee value, caps that apply, the runner-up and why it lost → tap any figure to see its source quote.
 
@@ -277,7 +277,7 @@ flowchart LR
 ## R1 Private beta release (week 6)
 
 **Why:** real feedback from 10 to 20 invited testers before the remaining features are built.
-**Status:** S2 and S3 built 2026-12-20, in review ([decisions](../decisions/R1-beta-guard-rails.md), [explainer](../explainers/R1-beta-guard-rails.md)). Month total summed from `llm_call`, not a Redis counter (D3). S1 deploy and the uptime check wait for the full launch: Vinayak chose a free demo on localhost for now (2026-12-26, [guide](../demo.md), [decisions](../decisions/DEMO-localhost.md)).
+**Status:** S2 and S3 built 2026-12-20, merged 2026-12-26 ([decisions](../decisions/R1-beta-guard-rails.md), [explainer](../explainers/R1-beta-guard-rails.md)). Month total summed from `llm_call`, not a Redis counter (D3). S1 deploy and the uptime check wait for the full launch: Vinayak chose to run it for real on localhost for now, at no cost (2026-12-26, [guide](../run-it.md), [decisions](../decisions/REAL-local.md), [explainer](../explainers/REAL-local.md)).
 **Depends on:** F4, F5 and 15 published cards.
 
 **R1-S1 Deploy.** As the developer I want one VM running everything so that testers can use it.
@@ -299,7 +299,7 @@ flowchart LR
 ## F6 Chat assistant
 
 **Why:** table stakes, but ours cites every number and cannot invent one.
-**Status:** Built 2026-12-20 with mocked model answers, in review. Chat at `/ask/chat`, answers sent after the check with status events while tools run (D2); terms search is full-text only (D3); 12 eval questions until real cards exist (D9). Decisions: [`docs/decisions/F6-chat-assistant.md`](../decisions/F6-chat-assistant.md). Explainer: [`docs/explainers/F6-chat-assistant.md`](../explainers/F6-chat-assistant.md).
+**Status:** Built 2026-12-20, merged 2026-12-26. Real answers from a free local model since 2026-12-26; recorded ones only in tests. Chat at `/ask/chat`, answers sent after the check with status events while tools run (D2); terms search is full-text only (D3); 12 eval questions until real cards exist (D9). Decisions: [`docs/decisions/F6-chat-assistant.md`](../decisions/F6-chat-assistant.md). Explainer: [`docs/explainers/F6-chat-assistant.md`](../explainers/F6-chat-assistant.md).
 **Depends on:** R1 (F5's endpoints and categorisation). **Estimate:** 2 weeks.
 
 **Flow (user):** Ask tab → type a question ("₹40,000 on Amazon in the sale, which card?") → the answer streams in → every figure has a citation chip → tap one to see the clause → follow-up questions keep context.
@@ -330,7 +330,7 @@ flowchart LR
 
 ## F7 Statements and missed rewards
 
-**Status:** Built 2026-12-20, in review. Only the fictional Demo Bank layout has a parser until real redacted samples exist; other layouts go to the model fallback, which is mocked ($0). Decisions: [`docs/decisions/F7-statements.md`](../decisions/F7-statements.md). Explainer: [`docs/explainers/F7-statements.md`](../explainers/F7-statements.md).
+**Status:** Built 2026-12-20, merged 2026-12-26. Only the fictional Demo Bank layout has a parser until real redacted samples exist; other layouts are read by the free local model. Decisions: [`docs/decisions/F7-statements.md`](../decisions/F7-statements.md). Explainer: [`docs/explainers/F7-statements.md`](../explainers/F7-statements.md).
 **Why:** shows what the user actually lost, in rupees, from their own data, without inbox access.
 **Depends on:** F5. **Estimate:** 2 weeks.
 
@@ -363,7 +363,7 @@ flowchart LR
 ## F8 Notifications tab
 
 **Why:** the single alert channel at launch for F9 to F12.
-**Status:** Built 2026-12-17, in review. Decisions: [`docs/decisions/F8-notifications.md`](../decisions/F8-notifications.md). Explainer: [`docs/explainers/F8-notifications.md`](../explainers/F8-notifications.md). F7 is not built, so `STATEMENT_READY` is not sent yet; milestone alerts come from recorded spends.
+**Status:** Built 2026-12-17, merged 2026-12-26. Decisions: [`docs/decisions/F8-notifications.md`](../decisions/F8-notifications.md). Explainer: [`docs/explainers/F8-notifications.md`](../explainers/F8-notifications.md). F7 is not built, so `STATEMENT_READY` is not sent yet; milestone alerts come from recorded spends.
 **Depends on:** F3. **Estimate:** 0.5 week.
 
 **Flow (user):** a bell shows the unread count → open Notifications → newest first → tap one to open its detail page → it is marked read.
@@ -382,7 +382,7 @@ flowchart LR
 ## F9 Devaluation radar and card change history
 
 **Why:** the strongest differentiator. It tells each user what a change costs them, and shows the public a dated history.
-**Status:** Built 2026-12-20 with mocked labels, in review. Decisions: [`docs/decisions/F9-devaluation-radar.md`](../decisions/F9-devaluation-radar.md). Explainer: [`docs/explainers/F9-devaluation-radar.md`](../explainers/F9-devaluation-radar.md). Impact uses the F12 profile instead of 90 days (D6); a `radar_run` row instead of ShedLock (D4).
+**Status:** Built 2026-12-20, merged 2026-12-26. Labels come from the free local model. Decisions: [`docs/decisions/F9-devaluation-radar.md`](../decisions/F9-devaluation-radar.md). Explainer: [`docs/explainers/F9-devaluation-radar.md`](../explainers/F9-devaluation-radar.md). Impact uses the F12 profile instead of 90 days (D6); a `radar_run` row instead of ShedLock (D4).
 **Depends on:** F2, F7, F8. **Estimate:** 1.5 weeks.
 
 **Flow (system, then user):** a nightly job queues `terms.refresh` per source → an unchanged hash ends the job → changed text is diffed by section → only changed passages go to the model, which classifies the change and re-extracts the affected rules → a draft version tagged `changed` enters review → the admin publishes → the engine replays each affected user's last 90 days under the old and new versions → users over the threshold get a `DEVALUATION` notification → the public card page shows the change in its history.
@@ -413,7 +413,7 @@ flowchart LR
 ## F10 Points expiry reminders
 
 **Why:** expiring points are money lost for nothing.
-**Status:** Built 2026-12-17, in review. Decisions: [`docs/decisions/F10-expiry-reminders.md`](../decisions/F10-expiry-reminders.md). Explainer: [`docs/explainers/F10-expiry-reminders.md`](../explainers/F10-expiry-reminders.md). A plain daily job with the notification dedupe key instead of ShedLock (D4).
+**Status:** Built 2026-12-17, merged 2026-12-26. Decisions: [`docs/decisions/F10-expiry-reminders.md`](../decisions/F10-expiry-reminders.md). Explainer: [`docs/explainers/F10-expiry-reminders.md`](../explainers/F10-expiry-reminders.md). A plain daily job with the notification dedupe key instead of ShedLock (D4).
 **Depends on:** F8. **Estimate:** 0.5 week.
 
 **Flow (user):** on a wallet card, enter the points balance and expiry date (one or more lots) → reminders appear in Notifications at 60, 30 and 7 days, each with the best redemption value.
@@ -430,7 +430,7 @@ flowchart LR
 ## F11 Milestone and fee waiver tracker
 
 **Why:** a decision at the moment it matters: "Spend ₹38,000 more by 15 March to waive the fee. Here's whether that's worth it."
-**Status:** Built 2026-12-20, in review, from spends recorded by hand (F7 statements will add more). Decisions: [`docs/decisions/F11-targets.md`](../decisions/F11-targets.md). Explainer: [`docs/explainers/F11-targets.md`](../explainers/F11-targets.md).
+**Status:** Built 2026-12-20, merged 2026-12-26, from spends recorded by hand (F7 statements will add more). Decisions: [`docs/decisions/F11-targets.md`](../decisions/F11-targets.md). Explainer: [`docs/explainers/F11-targets.md`](../explainers/F11-targets.md).
 **Depends on:** F7, F8. **Estimate:** 1 week.
 
 **Flow (user):** each wallet card shows progress bars for its milestones and fee waiver (spent so far, target, and the deadline from the anniversary) → a "worth it?" line → Notifications nudge when a target is within reach.
@@ -450,7 +450,7 @@ flowchart LR
 
 ## F12 New card advisor and keep, downgrade or cancel verdict
 
-**Status:** Built 2026-12-20, in review, from recorded spends or the questionnaire (F7 statements will add more). Decisions: [`docs/decisions/F12-advisor.md`](../decisions/F12-advisor.md). Explainer: [`docs/explainers/F12-advisor.md`](../explainers/F12-advisor.md). The `compare_new_card` chat tool comes with F6.
+**Status:** Built 2026-12-20, merged 2026-12-26, from recorded spends or the questionnaire (F7 statements will add more). Decisions: [`docs/decisions/F12-advisor.md`](../decisions/F12-advisor.md). Explainer: [`docs/explainers/F12-advisor.md`](../explainers/F12-advisor.md). The `compare_new_card` chat tool comes with F6.
 **Why:** the two most expensive card decisions, answered from the user's own spending.
 **Depends on:** F7, F8 (and F6 for the chat tool). **Estimate:** 1 week.
 

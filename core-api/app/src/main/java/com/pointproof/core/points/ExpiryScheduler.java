@@ -26,12 +26,13 @@ public class ExpiryScheduler {
         this.points = points;
     }
 
-    @Scheduled(cron = "0 0 9 * * *", zone = "Asia/Kolkata")
+    // Every hour from then on: a computer that was asleep catches up, and a repeat on the same day does nothing.
+    @Scheduled(cron = "0 0 9-23 * * *", zone = "Asia/Kolkata")
     void daily() {
         try {
             log.info("expiry reminders: {} sent", reminders.sendDue(points.today()));
         } catch (RuntimeException e) {
-            log.error("expiry reminders failed, will run again tomorrow", e);
+            log.error("expiry reminders failed, will run again in an hour", e);
         }
     }
 }

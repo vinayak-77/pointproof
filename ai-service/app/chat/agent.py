@@ -5,11 +5,14 @@ One turn:
 1. The question (personal data masked) and the last few turns go to the model with the tools.
 2. While the model asks for tools, run them against core-api (at most MAX_ROUNDS rounds) and send
    a status event for each, so the user sees progress.
-3. Check the final text (grounding.py). A failure gets one regeneration with the reason; a second
+3. An answer given before any tool ran is sent back once with the request to look it up; a second
+   one is not shown, because nothing can be checked against. Only a question back to the user or
+   the fixed reply for other topics needs no tool.
+4. Check the final text (grounding.py). A failure gets one regeneration with the reason; a second
    failure, a round or token limit, or a refusal gives the templated answer built from the tool
    output. The answer is sent only after it passes, so an unchecked number never reaches the
    screen (F6 D2).
-4. Store the answer in core-api, then send it.
+5. Store the answer in core-api, then send it.
 
 LLM_MODE=mock plays recorded turns from fixtures/llm/chat/ at $0. LLM_MODE=local asks a free model
 on this machine (Ollama) and is logged at $0; the same checks apply. LLM_MODE=live spends money
@@ -18,6 +21,7 @@ within LLM_MONTHLY_CAP_USD (the client is wrapped by the monthly stop) and the p
 
 import json
 import logging
+import re
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -26,7 +30,7 @@ from typing import Any
 import anthropic
 
 from app.chat.grounding import Checked, Evidence, check, template
-from app.chat.prompt import DECLINE, REGENERATE, SYSTEM
+from app.chat.prompt import DECLINE, LOOK_IT_UP, REGENERATE, SYSTEM
 from app.chat.tools import STATUS, TOOLS, ToolRunner
 from app.errors import PermanentError, RetryableError
 from app.extraction.config import ModelsConfig
@@ -39,6 +43,11 @@ log = logging.getLogger(__name__)
 PURPOSE = "chat"
 MAX_ROUNDS = 4
 TURN_OUTPUT_TOKENS = 6000
+# A question with one of these words is never off topic, so a refusal of it is asked about again.
+ABOUT_CARDS = re.compile(
+    r"\b(?:cards?|fees?|lounges?|points?|rewards?|cashback|milestones?|waive\w*|vouchers?)\b",
+    re.IGNORECASE,
+)
 UNAVAILABLE = "The assistant is not available right now. The best-card form still works."
 
 
@@ -112,6 +121,21 @@ class ChatAgent:
             messages.append({"role": "user", "content": content})
         return messages
 
+    def _look_again(self, request: dict[str, Any]) -> list[dict[str, Any]]:
+        """The question once more, without earlier answers: a small model copies them, and they
+        show an answer with no lookup before it."""
+        asked = [
+            mask(str(t["text"]))
+            for t in request.get("history") or []
+            if t.get("role") == "user" and t.get("text")
+        ]
+        parts = [str(request["summary"])] if request.get("summary") else []
+        parts += asked
+        earlier = "\n".join(parts)
+        content = f"<earlier_questions>{earlier}</earlier_questions>\n\n" if earlier else ""
+        content += f"{mask(str(request['message']))}\n\n({LOOK_IT_UP})"
+        return [{"role": "user", "content": content}]
+
     async def turn(self, request: dict[str, Any]) -> AsyncIterator[Event]:
         """Yields status events, then one answer event, then done."""
         conversation_id = int(request["conversation_id"])
@@ -123,6 +147,7 @@ class ChatAgent:
         rounds = 0
         output_tokens = 0
         regenerated = False
+        sent_to_look = False
         outcome = "error"
         checked: Checked | None = None
         while True:
@@ -148,20 +173,38 @@ class ChatAgent:
                     yield Event("status", {"text": STATUS.get(block.name, "Looking this up")})
                     result = await runner.run(block.name, block.input)
                     evidence.add(result)
+                    content = result.text
+                    if evidence.sources:
+                        content += f"\n\nSources you may cite, copied exactly: {evidence.markers()}"
                     results.append(
-                        {"type": "tool_result", "tool_use_id": block.id, "content": result.text}
+                        {"type": "tool_result", "tool_use_id": block.id, "content": content}
                     )
                 messages.append({"role": "user", "content": results})
                 continue
-            text = _text(response)
+            text = _text(response).replace("**", "")  # the page shows plain text
             if response.stop_reason != "end_turn" or not text:
                 checked, outcome = template(evidence), "template"
                 break
+            declined = text.startswith(DECLINE)
+            if (
+                not evidence.results
+                and not text.endswith("?")
+                and not (declined and not ABOUT_CARDS.search(str(request["message"])))
+            ):
+                # A small model sometimes declines or answers from memory without looking.
+                if not sent_to_look and output_tokens <= TURN_OUTPUT_TOKENS:
+                    sent_to_look = True
+                    messages = self._look_again(request)
+                    continue
+                if not declined:
+                    log.info("chat turn %s: answered twice without a tool", conversation_id)
+                    checked, outcome = template(evidence), "template"
+                    break
             attempt = check(text, evidence)
             if attempt.ok:
                 checked = attempt
                 outcome = "regenerated" if regenerated else "grounded"
-                if text.startswith(DECLINE):
+                if declined:
                     outcome = "declined"
                 break
             if regenerated or output_tokens > TURN_OUTPUT_TOKENS:
@@ -180,10 +223,13 @@ class ChatAgent:
                 what.append("the numbers " + ", ".join(attempt.unknown_numbers))
             if attempt.unknown_sources:
                 what.append("the source keys " + ", ".join(attempt.unknown_sources))
+            retry = REGENERATE.format(
+                what=" and ".join(what), markers=evidence.markers() or "none, so cite nothing"
+            )
             messages.append(
                 {"role": "assistant", "content": [_block_dict(b) for b in response.content]}
             )
-            messages.append({"role": "user", "content": REGENERATE.format(what=" and ".join(what))})
+            messages.append({"role": "user", "content": retry})
         answer = {"text": checked.text, "citations": checked.citations, "outcome": outcome}
         try:
             await self._core.post_chat_answer(

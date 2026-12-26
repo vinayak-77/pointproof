@@ -12,6 +12,7 @@ import pdfplumber
 import trafilatura
 
 from app.errors import PermanentError
+from app.normalise.columns import page_text
 
 _HEADING = re.compile(r"^#{1,6}\s+(.*)$")
 _SPACES = re.compile(r"[ \t\f\v]+")
@@ -20,9 +21,10 @@ _BLANKS = re.compile(r"\n{3,}")
 _ODD_SPACES = {" ": " ", " ": " ", " ": " ", " ": " ", "​": "", "﻿": ""}
 
 
-def normalise(raw: bytes, kind: str) -> str:
+def normalise(raw: bytes, kind: str, pages: list[int] | None = None) -> str:
+    """pages limits a PDF to those pages (from the source URL, see pages.py)."""
     if kind == "pdf":
-        text = _pdf_text(raw)
+        text = _pdf_text(raw, pages)
     elif kind == "html":
         text = _html_text(raw)
     else:
@@ -52,11 +54,13 @@ def _html_text(raw: bytes) -> str:
     return "\n".join(lines).replace("**", "")
 
 
-def _pdf_text(raw: bytes) -> str:
+def _pdf_text(raw: bytes, wanted: list[int] | None) -> str:
     try:
         with pdfplumber.open(io.BytesIO(raw)) as pdf:
             pages = [
-                f"[page {n}]\n{page.extract_text() or ''}" for n, page in enumerate(pdf.pages, 1)
+                f"[page {n}]\n{page_text(page)}"
+                for n, page in enumerate(pdf.pages, 1)
+                if wanted is None or n in wanted
             ]
     except Exception as e:  # pdfminer raises many types for broken files
         raise PermanentError(f"unreadable PDF: {type(e).__name__}") from e

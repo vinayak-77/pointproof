@@ -29,17 +29,18 @@ public class TargetScheduler {
         this.points = points;
     }
 
-    @Scheduled(cron = "0 15 9 * * *", zone = "Asia/Kolkata")
+    // Every hour from then on: a computer that was asleep catches up, and a repeat on the same day does nothing.
+    @Scheduled(cron = "0 15 9-23 * * *", zone = "Asia/Kolkata")
     void daily() {
         try {
             log.info("target nudges: {} sent", nudges.sendDue(points.today()));
         } catch (RuntimeException e) {
-            log.error("target nudges failed, will run again tomorrow", e);
+            log.error("target nudges failed, will run again in an hour", e);
         }
         try {
             log.info("renewal verdicts: {} sent", verdicts.sendDue(points.today()));
         } catch (RuntimeException e) {
-            log.error("renewal verdicts failed, will run again tomorrow", e);
+            log.error("renewal verdicts failed, will run again in an hour", e);
         }
     }
 }

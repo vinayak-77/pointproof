@@ -57,7 +57,12 @@ class Setup:
         self.client = client or FakeAnthropic()
         extractor = ClaudeExtractor(self.client, MODELS.extract)
         self.handler = ExtractHandler(
-            self.core.client, self.store, extractor, MODELS, Decimal("5"), mocked=mocked
+            self.core.client,
+            self.store,
+            extractor,
+            MODELS,
+            Decimal("5"),
+            free_model="mock" if mocked else None,
         )
 
     def calls(self, path: str) -> list:

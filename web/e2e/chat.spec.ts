@@ -36,13 +36,18 @@ test("a question gets a checked answer whose citation opens the bank's words", a
     "href",
     "/cards/demo-bank-gold",
   );
+  // The page refreshes once the new chat has its id; the open source must survive that.
+  await expect(page.getByRole("link", { name: "New chat" })).toBeAttached();
+  await expect(sheet).toBeVisible();
   await sheet.getByRole("button", { name: "Close" }).click();
 
   // A follow-up stays in the same conversation, and the conversation is listed afterwards.
   await page.getByLabel("Ask a follow-up").fill("What is the annual fee on Demo Bank Gold?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByText(/annual fee is ₹2,500/)).toBeVisible();
-  await page.goto("/ask/chat");
+  await page.getByRole("link", { name: "New chat" }).click();
+  await expect(page.getByLabel("Your question")).toBeVisible();
+  await expect(page.getByText(/annual fee is ₹2,500/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Which card for dinner at Starbucks/ })).toBeVisible();
 });
 

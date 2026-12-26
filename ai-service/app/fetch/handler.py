@@ -1,15 +1,29 @@
 """The terms.fetch job: fetch, hash, store the raw bytes once, report the document to core-api."""
 
+import asyncio
 import hashlib
 from typing import Any
 
 from app.core_client import CoreClient
+from app.errors import PermanentError
 from app.fetch.fetcher import Fetcher
+from app.normalise.normalise import normalise
+from app.normalise.pages import pages_in, with_pages
 from app.object_store import ObjectStore
 
 
 def raw_key(sha256: str) -> str:
     return f"raw/{sha256}"
+
+
+async def _text_sha256(body: bytes, kind: str, url: str) -> str | None:
+    """Hash of the text people read, so a hidden id that differs between loads is no change.
+    None when there is no text: the extract job reports that problem."""
+    try:
+        text = await asyncio.to_thread(normalise, body, kind, pages_in(url))
+    except PermanentError:
+        return None
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 class FetchHandler:
@@ -26,14 +40,16 @@ class FetchHandler:
         if not await self._store.exists(key):
             content_type = "application/pdf" if fetched.kind == "pdf" else "text/html"
             await self._store.put(key, fetched.body, content_type)
+        url = with_pages(fetched.url, payload["url"])
         intake = await self._core.post_source_document(
             {
                 "job_id": job["id"],
                 "card_source_id": payload["card_source_id"],
-                "url": fetched.url,
+                "url": url,
                 "kind": fetched.kind,
                 "sha256": sha,
                 "object_key": key,
+                "text_sha256": await _text_sha256(fetched.body, fetched.kind, url),
             }
         )
         return {

@@ -1,0 +1,379 @@
+{
+  "read_by": "claude, 26 Dec 2026",
+  "text_sha256": [
+    "9c6f064cf6ca2d874ed244b25d33f1198fa16210ae04915eafac69a103789637",
+    "f19a0cbe31556ea0766377d2dc7d0d5f10e2c0d9a40164c5581db8aeba9b2d4e"
+  ],
+  "extraction": {
+    "rule_set": {
+      "schema_version": 2,
+      "card": "hsbc-live-plus",
+      "version": 1,
+      "currency": "INR",
+      "reward_unit": "cashback",
+      "earn": {
+        "key": "base",
+        "type": "percent",
+        "percent": 1.5,
+        "rounding": "floor_per_txn"
+      },
+      "accelerators": [
+        {
+          "key": "everyday-10",
+          "when": {
+            "categories": [
+              "dining",
+              "food_delivery",
+              "groceries",
+              "shopping",
+              "online_shopping",
+              "utilities"
+            ],
+            "not": {
+              "merchants": [
+                "amazon",
+                "flipkart",
+                "myntra"
+              ]
+            }
+          },
+          "earn": {
+            "type": "percent",
+            "percent": 10
+          },
+          "cap": "everyday-cap"
+        }
+      ],
+      "caps": [
+        {
+          "key": "everyday-cap",
+          "limit": 1200,
+          "period": "calendar_month",
+          "applies_to": "total"
+        }
+      ],
+      "exclusions": [
+        {
+          "key": "no-fuel",
+          "when": {
+            "categories": [
+              "fuel"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-rent",
+          "when": {
+            "categories": [
+              "rent"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-wallet-load",
+          "when": {
+            "categories": [
+              "wallet_load"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-insurance",
+          "when": {
+            "categories": [
+              "insurance"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-education-government",
+          "when": {
+            "categories": [
+              "education",
+              "government"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-money-transfer",
+          "when": {
+            "categories": [
+              "money_transfer"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-tolls",
+          "when": {
+            "categories": [
+              "tolls"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-charity",
+          "when": {
+            "categories": [
+              "charity"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-gambling",
+          "when": {
+            "categories": [
+              "gambling"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-jewellery",
+          "when": {
+            "categories": [
+              "jewellery"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-business-services",
+          "when": {
+            "categories": [
+              "business_services"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-international",
+          "when": {
+            "international": true,
+            "not": {
+              "categories": [
+                "dining",
+                "food_delivery",
+                "groceries",
+                "shopping",
+                "online_shopping",
+                "utilities"
+              ]
+            }
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-international-big-shops",
+          "when": {
+            "international": true,
+            "merchants": [
+              "amazon",
+              "flipkart",
+              "myntra"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        }
+      ],
+      "fees": {
+        "key": "annual-fee",
+        "annual_fee": 999,
+        "waiver_spend": 200000
+      },
+      "not_modelled": [
+        {
+          "key": "joining-fee",
+          "quote": "HSBC Live+ credit card comes with a Joining fee of `999",
+          "reason": "A one-time fee at the start; only the yearly fee is modelled."
+        },
+        {
+          "key": "welcome-cashback",
+          "quote": "Get INR1,000 cashback when you download and log on to the HSBC India Mobile Banking app and spend INR25,000 within the first 30 days of getting your card.",
+          "reason": "Needs an app login as well as the spend, which PointProof cannot see."
+        },
+        {
+          "key": "fuel-quarterly-250",
+          "quote": "Get INR250 cashback on contactless fuel purchases when you spend INR10,000 per quarter.",
+          "reason": "Depends on contactless payment, which PointProof cannot see."
+        },
+        {
+          "key": "hospitals",
+          "quote": "8062 Hospitals 0% Cashback",
+          "reason": "Hospitals earn nothing but medicine earns 1.5%, and both are one category here. Healthcare is worked out at 1.5%."
+        },
+        {
+          "key": "lounge",
+          "quote": "Enjoy 2 complimentary domestic and 1 international airport lounge visits each year",
+          "reason": "A travel benefit with no stated rupee value."
+        },
+        {
+          "key": "reversed-transactions",
+          "quote": "Cashback amount paid on transactions that subsequently get reversed, cancelled or nullified (for any reasons) shall be recovered back from the Cardholder",
+          "reason": "PointProof does not follow refunds."
+        }
+      ]
+    },
+    "citations": [
+      {
+        "rule_key": "base",
+        "quote": "1.5% unlimited cashback* on most other spends"
+      },
+      {
+        "rule_key": "everyday-10",
+        "quote": "10% cashback*, up to INR1,200 a month, on all dining, food delivery, grocery, shopping and utility spends"
+      },
+      {
+        "rule_key": "everyday-10",
+        "quote": "Shopping spends on Amazon, Flipkart & Myntra merchants continue to earn 1.5% cashback, but will be excluded from the 10% cashback category."
+      },
+      {
+        "rule_key": "everyday-cap",
+        "quote": "10% cashback capped at INR1,200 a month."
+      },
+      {
+        "rule_key": "no-fuel",
+        "quote": "| Fuel | INR 500 | 0% | INR 0 |"
+      },
+      {
+        "rule_key": "no-rent",
+        "quote": "7349 Rent 0% Cashback"
+      },
+      {
+        "rule_key": "no-wallet-load",
+        "quote": "6540 E-Wallets 0% Cashback"
+      },
+      {
+        "rule_key": "no-insurance",
+        "quote": "5960 Insurance 0% Cashback"
+      },
+      {
+        "rule_key": "no-education-government",
+        "quote": "8211 Education & Government 0% Cashback"
+      },
+      {
+        "rule_key": "no-money-transfer",
+        "quote": "4829 Money Order and Wire Transfer 0% Cashback"
+      },
+      {
+        "rule_key": "no-tolls",
+        "quote": "4784 Tolls & Bridge Fees 0% Cashback"
+      },
+      {
+        "rule_key": "no-charity",
+        "quote": "8398 Charity 0% Cashback"
+      },
+      {
+        "rule_key": "no-gambling",
+        "quote": "7995 Gambling 0% Cashback"
+      },
+      {
+        "rule_key": "no-jewellery",
+        "quote": "5932 0% Cashback"
+      },
+      {
+        "rule_key": "no-jewellery",
+        "quote": "Jewelery & Antique Items"
+      },
+      {
+        "rule_key": "no-business-services",
+        "quote": "7333 Business to Business"
+      },
+      {
+        "rule_key": "no-business-services",
+        "quote": "5192 Business to Business 0% Cashback"
+      },
+      {
+        "rule_key": "no-international",
+        "quote": "Accordingly, 1.5% cashback will no longer be earned on international spends."
+      },
+      {
+        "rule_key": "no-international-big-shops",
+        "quote": "Accordingly, 1.5% cashback will no longer be earned on international spends."
+      },
+      {
+        "rule_key": "no-international-big-shops",
+        "quote": "Shopping spends on Amazon, Flipkart & Myntra merchants continue to earn 1.5% cashback, but will be excluded from the 10% cashback category."
+      },
+      {
+        "rule_key": "annual-fee",
+        "quote": "an annual fee of `999. The annual fee will be reversed in full if spends exceed `200,000 per year."
+      },
+      {
+        "rule_key": "joining-fee",
+        "quote": "HSBC Live+ credit card comes with a Joining fee of `999"
+      },
+      {
+        "rule_key": "welcome-cashback",
+        "quote": "Get INR1,000 cashback when you download and log on to the HSBC India Mobile Banking app and spend INR25,000 within the first 30 days of getting your card."
+      },
+      {
+        "rule_key": "fuel-quarterly-250",
+        "quote": "Get INR250 cashback on contactless fuel purchases when you spend INR10,000 per quarter."
+      },
+      {
+        "rule_key": "hospitals",
+        "quote": "8062 Hospitals 0% Cashback"
+      },
+      {
+        "rule_key": "lounge",
+        "quote": "Enjoy 2 complimentary domestic and 1 international airport lounge visits each year"
+      },
+      {
+        "rule_key": "reversed-transactions",
+        "quote": "Cashback amount paid on transactions that subsequently get reversed, cancelled or nullified (for any reasons) shall be recovered back from the Cardholder"
+      }
+    ],
+    "not_stated": [
+      {
+        "topic": "month",
+        "note": "\"A month\" is read as a calendar month. The documents do not say whether the bank counts by calendar month or by statement."
+      },
+      {
+        "topic": "10% abroad",
+        "note": "The guide says the 1.5% rate no longer applies abroad. It does not say what happens to the 10% categories abroad, so those still earn 10% here."
+      },
+      {
+        "topic": "after the cap",
+        "note": "The bank's own example gives 10% categories nothing more after ₹1,200, so they do not fall back to 1.5%."
+      },
+      {
+        "topic": "rounding",
+        "note": "The documents do not say how fractions of a paisa are rounded."
+      }
+    ]
+  }
+}

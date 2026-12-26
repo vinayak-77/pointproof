@@ -6,12 +6,9 @@ import com.pointproof.core.job.JobQueue;
 import com.pointproof.core.job.JobRepository;
 import com.pointproof.core.pipeline.SourceDocument;
 import com.pointproof.core.pipeline.SourceDocumentRepository;
+import com.pointproof.core.support.Hashes;
 import com.pointproof.core.support.Json;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -137,12 +134,6 @@ public class RefreshCoordinator implements JobFinishedListener {
 
     /** SHA-256 over the sorted document hashes: the same set of documents always gives the same extract key. */
     static String combinedHash(List<SourceDocument> docs) {
-        String joined = String.join("\n", docs.stream().map(SourceDocument::sha256).sorted().toList());
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(joined.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return Hashes.sha256(String.join("\n", docs.stream().map(SourceDocument::sha256).sorted().toList()));
     }
 }

@@ -13,6 +13,7 @@ import { categoryWords, periodWords, statusWords } from "@/lib/statements";
 import type { StatementDetail, StatementReport } from "@/lib/types";
 
 import { CategoryFix } from "./CategoryFix";
+import { RefreshWhileReading } from "./RefreshWhileReading";
 
 export const metadata = { title: "Statement · PointProof" };
 
@@ -56,6 +57,7 @@ async function StatementView({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
+      {s.status === "parsing" ? <RefreshWhileReading /> : null}
       <p className="pt-6">
         <Link href="/statements" className="inline-flex min-h-11 items-center text-sm text-ink-3 hover:text-ink">
           Back to statements
@@ -93,8 +95,11 @@ async function StatementView({ params }: { params: Promise<{ id: string }> }) {
             {report.summary ? <p className="mt-4 max-w-prose text-sm text-ink-2">{report.summary}</p> : null}
           </>
         ) : (
-          <p className={`mt-2 max-w-prose text-base ${s.status === "failed" ? "text-loss" : "text-ink-2"}`}>
-            {s.status === "failed" ? statusWords(s) : (report.message ?? statusWords(s))}
+          <p
+            role="status"
+            className={`mt-2 max-w-prose text-base ${s.status === "failed" ? "text-loss" : "text-ink-2"}`}
+          >
+            {s.status === "ready" ? (report.message ?? statusWords(s)) : statusWords(s)}
           </p>
         )}
       </section>

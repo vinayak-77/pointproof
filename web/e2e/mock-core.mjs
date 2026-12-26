@@ -434,7 +434,7 @@ async function publicApi(req, res, path, url) {
 }
 
 // F7: statements. Upload reads the multipart body as raw text: a file named locked*.pdf fails like a wrong
-// password, a file without the PDF header is refused like core refuses it, anything else is read at once (core reads
+// password, slow*.pdf takes four seconds, a file without the PDF header is refused like core refuses it, anything else is read at once (core reads
 // it in a background job). The transactions and report are canned in core's shape; the real figures come from the
 // engine and are tested in core's StatementsIT.
 async function statementsApi(req, res, path, user, wallet) {
@@ -471,7 +471,15 @@ async function statementsApi(req, res, path, user, wallet) {
       t(3, "2026-11-10", "PAYMENT RECEIVED THANK YOU", 5000, "credit", null),
       t(4, "2026-11-12", "FOREX AIRBNB USD", 2300.5, "debit", "hotels", true),
     ];
-    statements.push({ userId: user.id, summary, transactions });
+    const st = { userId: user.id, summary, transactions };
+    statements.push(st);
+    if (fileName.startsWith("slow")) {
+      // The worker is still reading: the page has to notice on its own when it is done.
+      const ready = { ...summary };
+      Object.assign(summary, { status: "parsing", period_start: null, period_end: null, transactions: 0 });
+      st.transactions = [];
+      setTimeout(() => Object.assign(st, { transactions, summary: ready }), 4000);
+    }
     return send(res, 201, summary);
   }
   const m = path.match(/^\/api\/v1\/me\/statements\/(\d+)(\/report|\/transactions\/(\d+))?$/);

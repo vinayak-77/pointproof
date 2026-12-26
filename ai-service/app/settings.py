@@ -27,16 +27,14 @@ class Settings(BaseSettings):
     # R1: stop for ALL model calls in a UTC month (live mode only), on top of the caps above.
     llm_monthly_cap_usd: Decimal = Decimal("10")
     anthropic_api_key: str = ""
-    # "mock" (default) answers every model call from recorded files and costs nothing;
+    # "mock" (default) answers every model call from recorded files and costs nothing (tests);
     # "live" calls the Claude API and needs ANTHROPIC_API_KEY.
     # Switching to live is a spending decision.
-    # "local" sends chat to a free model on this machine (Ollama) and keeps recordings for every
-    # other purpose. It costs nothing and no question leaves the machine.
+    # "local" uses a free model on this machine (Ollama) for every call. It costs nothing, and no
+    # question, statement or document leaves the machine.
     llm_mode: Literal["mock", "live", "local"] = "mock"
     local_llm_url: str = "http://localhost:11434"
     local_llm_model: str = "qwen3:8b"
-    # The interview demo only: the fictional Demo Bank's pages come from app/demo/bank, not the web.
-    demo_bank: bool = False
     worker_name: str = "worker-1"
 
 

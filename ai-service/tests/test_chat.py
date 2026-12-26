@@ -11,11 +11,12 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from app.chat.agent import MAX_ROUNDS, UNAVAILABLE, ChatAgent, Event
+from app.chat.agent import DECLINE, MAX_ROUNDS, UNAVAILABLE, ChatAgent, Event
 from app.chat.api import agent_factory
 from app.chat.grounding import Evidence, check, numbers, rupees, template
-from app.chat.tools import ToolResult
+from app.chat.tools import ToolResult, ToolRunner
 from app.extraction.config import get_models
+from app.llm.local import LocalClient
 from app.llm.mock import MockAnthropic, client_for
 from app.main import app
 from app.settings import Settings, get_settings
@@ -210,7 +211,9 @@ async def test_a_wrong_number_gets_one_regeneration(tmp_path: Path) -> None:
     assert answer["outcome"] == "regenerated"
     assert answer["text"] == "Use Demo Bank Gold: it earns ₹80.00 here [1]."
     assert {"text": "Checking the figures"} in [e.data for e in events if e.name == "status"]
-    assert "the numbers 85" in client.calls[-1]["messages"][-1]["content"]
+    retry = client.calls[-1]["messages"][-1]["content"]
+    assert "the numbers 85" in retry
+    assert "[ref:demo-bank-gold/dining-10x]" in retry  # the model copies a marker, never builds one
 
 
 @pytest.mark.anyio
@@ -349,13 +352,13 @@ def local_settings() -> Settings:
     )
 
 
-def test_local_mode_is_for_chat_only_and_never_gets_the_real_key() -> None:
+def test_local_mode_uses_the_local_model_everywhere_and_never_gets_the_real_key() -> None:
     chat = client_for(local_settings(), "chat")
     assert isinstance(chat, anthropic.AsyncAnthropic)
     assert str(chat.base_url).startswith("http://localhost:11434")
     assert chat.api_key == "local"
     for purpose in ("extract", "statement", "change"):
-        assert isinstance(client_for(local_settings(), purpose), MockAnthropic)
+        assert isinstance(client_for(local_settings(), purpose), LocalClient)
 
 
 def local_agent(core: FakeCore, handler: Any) -> ChatAgent:
@@ -406,3 +409,72 @@ async def test_a_model_that_is_not_running_is_an_apology_not_a_crash() -> None:
 
     events = await run(local_agent(FakeCore(), missing), "Which card at Starbucks?")
     assert answer_of(events)["text"] == UNAVAILABLE
+
+
+def say(text: str) -> dict[str, Any]:
+    return {"stop_reason": "end_turn", "content": [{"type": "text", "text": text}]}
+
+
+@pytest.mark.anyio
+async def test_an_answer_from_memory_is_sent_back_to_look_it_up(tmp_path: Path) -> None:
+    write_case(tmp_path, "default", "", [say("Both cards give lounge access.")] * 2)
+    core = FakeCore()
+    a, client = agent(core, tmp_path)
+    answer = answer_of(await run(a, "Do my cards give airport lounge access?"))
+    # No number and no source, so only the missing lookup gives it away.
+    assert answer["outcome"] == "template"
+    assert "lounge access" not in answer["text"]
+    assert len(core.llm_calls) == 2
+
+
+@pytest.mark.anyio
+async def test_a_refusal_of_a_card_question_is_asked_about_again(tmp_path: Path) -> None:
+    refusal = DECLINE
+    write_case(tmp_path, "default", "", [say(refusal)] * 2)
+    core = FakeCore()
+    a, _ = agent(core, tmp_path)
+    await run(a, "Do my cards give airport lounge access?")
+    assert len(core.llm_calls) == 2
+    core.llm_calls.clear()
+    assert answer_of(await run(a, "Should I invest in gold?"))["outcome"] == "declined"
+    assert len(core.llm_calls) == 1
+
+
+@pytest.mark.anyio
+async def test_a_question_back_to_the_person_needs_no_lookup(tmp_path: Path) -> None:
+    write_case(tmp_path, "default", "", [say("Which merchant is it?")])
+    core = FakeCore()
+    a, _ = agent(core, tmp_path)
+    assert answer_of(await run(a, "Which card is best?"))["text"] == "Which merchant is it?"
+    assert len(core.llm_calls) == 1
+
+
+@pytest.mark.anyio
+async def test_after_being_sent_back_the_model_can_look_and_answer(tmp_path: Path) -> None:
+    write_case(tmp_path, "default", "", [say("Use any card.")])
+    looked = [recommend_step(), say("**Demo Bank Gold** earns ₹80.00 there.")]
+    write_case(tmp_path, "looked", "Look this up before answering", looked)
+    core = FakeCore()
+    a, client = agent(core, tmp_path)
+    history = [
+        {"role": "user", "text": "What is the fee?"},
+        {"role": "assistant", "text": "Gold charges ₹2,500."},
+    ]
+    events = await run(a, "Which card for ₹1,500 at Starbucks?", history=history)
+    answer = answer_of(events)
+    assert answer["outcome"] == "grounded"
+    assert answer["text"] == "Demo Bank Gold earns ₹80.00 there."
+    # The second request keeps the earlier question but not the earlier answer to copy.
+    sent = str(client.calls[1]["messages"])
+    assert "What is the fee?" in sent
+    assert "Gold charges" not in sent
+
+
+@pytest.mark.anyio
+async def test_a_misspelt_card_in_a_terms_search_searches_every_card() -> None:
+    core = FakeCore()
+    await ToolRunner(core, 3).run("search_terms", {"query": "lounge", "card_slug": "gold_card"})
+    assert [c[2] for c in core.tool_calls] == [
+        {"q": "lounge", "card": "gold_card"},
+        {"q": "lounge"},
+    ]

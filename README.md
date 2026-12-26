@@ -4,12 +4,13 @@
 
 PointProof is a credit card rewards assistant for India. Every reward figure links to the bank's own terms and the date they were read. An LLM reads bank documents and statements; a plain rules engine does all the reward maths, so the model never invents a number. A background service watches bank terms for changes (devaluations) and tells each user what a change costs them in rupees.
 
-> Status: scope agreed, build not started. Not financial advice.
+> Status: features F0 to F12 are built and run on one computer with real bank terms. No public server yet. Not financial advice.
 
 ## See it running, for free
 
-`./demo.sh start` runs the whole app on your computer with fictional cards and spending. It needs Docker, no API key and
-no account. What to show and what is recorded: [`docs/demo.md`](docs/demo.md).
+`./pointproof.sh start` runs the whole app on your computer: terms fetched from HDFC's and HSBC's own sites, a free AI model
+on your machine, your own sign-in and statements. It needs Docker and [Ollama](https://ollama.com/download), no API key and no
+payment. Guide: [`docs/run-it.md`](docs/run-it.md).
 
 ## Why another rewards app
 

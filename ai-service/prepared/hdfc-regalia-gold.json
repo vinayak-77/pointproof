@@ -1,0 +1,364 @@
+{
+  "read_by": "claude, 26 Dec 2026",
+  "text_sha256": [
+    "9a473f833b9d7a7e7e611446b8bd2a04e8f640655f21127288fb6dfff28493b7",
+    "a7192ba8268532efee81cf5c0a58dae804e34ae930a49ee1da5591b37df0c8f6"
+  ],
+  "extraction": {
+    "rule_set": {
+      "schema_version": 2,
+      "card": "hdfc-regalia-gold",
+      "version": 1,
+      "currency": "INR",
+      "reward_unit": "points",
+      "earn": {
+        "key": "base",
+        "type": "points_per_amount",
+        "points": 5,
+        "per_amount": 200,
+        "rounding": "floor_per_txn",
+        "min_txn_amount": 200
+      },
+      "accelerators": [
+        {
+          "key": "partners-5x",
+          "when": {
+            "merchants": [
+              "myntra",
+              "nykaa",
+              "reliance-digital",
+              "marks-and-spencer"
+            ]
+          },
+          "earn": {
+            "type": "multiplier",
+            "factor": 5
+          },
+          "cap": "partners-cap"
+        }
+      ],
+      "caps": [
+        {
+          "key": "partners-cap",
+          "limit": 5000,
+          "period": "calendar_month",
+          "applies_to": "bonus_only"
+        },
+        {
+          "key": "insurance-cap",
+          "limit": 2000,
+          "period": "calendar_month",
+          "applies_to": "total",
+          "when": {
+            "categories": [
+              "insurance"
+            ]
+          }
+        },
+        {
+          "key": "grocery-cap",
+          "limit": 2000,
+          "period": "calendar_month",
+          "applies_to": "total",
+          "when": {
+            "categories": [
+              "groceries"
+            ]
+          }
+        },
+        {
+          "key": "overall-cap",
+          "limit": 50000,
+          "period": "statement_cycle",
+          "applies_to": "total"
+        }
+      ],
+      "exclusions": [
+        {
+          "key": "no-fuel",
+          "when": {
+            "categories": [
+              "fuel"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-emi-wallet",
+          "when": {
+            "categories": [
+              "emi",
+              "wallet_load"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-rent-government",
+          "when": {
+            "categories": [
+              "rent",
+              "property_management",
+              "government"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        }
+      ],
+      "milestones": [
+        {
+          "key": "quarter-1-5-lakh",
+          "spend_threshold": 150000,
+          "period": "calendar_quarter",
+          "reward": {
+            "type": "voucher",
+            "value": 1500,
+            "description": "Myntra or Nykaa voucher"
+          }
+        },
+        {
+          "key": "quarter-lounge",
+          "spend_threshold": 60000,
+          "period": "calendar_quarter",
+          "reward": {
+            "type": "benefit",
+            "description": "3 lounge visits within India in the next quarter"
+          }
+        },
+        {
+          "key": "year-5-lakh",
+          "spend_threshold": 500000,
+          "period": "card_year",
+          "reward": {
+            "type": "voucher",
+            "value": 5000,
+            "description": "Flight voucher"
+          }
+        },
+        {
+          "key": "year-7-5-lakh",
+          "spend_threshold": 750000,
+          "period": "card_year",
+          "reward": {
+            "type": "voucher",
+            "value": 5000,
+            "description": "Flight voucher"
+          }
+        }
+      ],
+      "redemption": [
+        {
+          "key": "smartbuy-travel",
+          "type": "partner_portal",
+          "value_per_point": 0.5,
+          "max_points_per_month": 50000,
+          "max_share_of_booking": 0.7
+        },
+        {
+          "key": "gold-catalogue",
+          "type": "vouchers",
+          "value_per_point": 0.65
+        },
+        {
+          "key": "products-vouchers",
+          "type": "vouchers",
+          "value_per_point": 0.35
+        },
+        {
+          "key": "statement-credit",
+          "type": "statement_credit",
+          "value_per_point": 0.15,
+          "max_points_per_month": 50000
+        }
+      ],
+      "fees": {
+        "key": "annual-fee",
+        "annual_fee": 2500,
+        "waiver_spend": 400000
+      },
+      "points_validity_months": 24,
+      "not_modelled": [
+        {
+          "key": "air-miles",
+          "quote": "| Airmiles conversion | up to 0.5 airmiles |",
+          "reason": "The bank states miles, not rupees, so a point has no fixed value here."
+        },
+        {
+          "key": "smart-emi-reversal",
+          "quote": "Reward points accrued will be reversed if a retail transaction is converted into SmartEMI.",
+          "reason": "Depends on what the user does with a purchase later."
+        },
+        {
+          "key": "inactive-card",
+          "quote": "If the Credit Card is not used for more than 365 days, Reward Points accrued will be nullified.",
+          "reason": "PointProof does not follow inactivity."
+        },
+        {
+          "key": "vouchers-70-percent",
+          "quote": "For select Products & Vouchers, the redemption of Reward Points will be capped at 70% of the total value.",
+          "reason": "Applies only to select items, which the bank does not list here."
+        },
+        {
+          "key": "lounge-abroad",
+          "quote": "6 Complimentary Lounge Access per calendar year outside India using Priority Pass",
+          "reason": "A travel benefit with no stated rupee value."
+        },
+        {
+          "key": "welcome-memberships",
+          "quote": "Complimentary Swiggy One and MMT Black Gold membership as Welcome benefits.",
+          "reason": "A one-time benefit with no stated rupee value."
+        }
+      ]
+    },
+    "citations": [
+      {
+        "rule_key": "base",
+        "quote": "5 Reward Points on every Rs. 200 spent (On retail spends)"
+      },
+      {
+        "rule_key": "base",
+        "quote": "Minimum transaction value to be eligible for offer or reward points is Rs. 200."
+      },
+      {
+        "rule_key": "partners-5x",
+        "quote": "5X Reward Points is applicable on spends at select merchants – Myntra, Nykaa, Reliance Digital, Marks & Spencer."
+      },
+      {
+        "rule_key": "partners-cap",
+        "quote": "5X Reward points will be capped at 5000 RP per month across all brands combined. Base reward points accrued on these will continue as is with no capping."
+      },
+      {
+        "rule_key": "insurance-cap",
+        "quote": "Reward points accrued for Insurance transactions will have a maximum cap of 2,000 per month"
+      },
+      {
+        "rule_key": "grocery-cap",
+        "quote": "Reward points earned on grocery transaction will be capped at 2000 RP per calendar month"
+      },
+      {
+        "rule_key": "overall-cap",
+        "quote": "The maximum reward points that can be earned in a statement cycle for Regalia Gold is 50,000."
+      },
+      {
+        "rule_key": "no-fuel",
+        "quote": "Reward points will not be accrued for fuel transactions"
+      },
+      {
+        "rule_key": "no-emi-wallet",
+        "quote": "EasyEMI and e-wallet loading transactions will not accrue Reward points."
+      },
+      {
+        "rule_key": "no-rent-government",
+        "quote": "Reward points will not be accrued for rental pay transactions, property management services like rent, maintenance, packers &movers, etc and government transactions"
+      },
+      {
+        "rule_key": "quarter-1-5-lakh",
+        "quote": "Rs 1500 worth Myntra/Nykaa vouchers on quarterly spends of Rs 1.5 lakhs."
+      },
+      {
+        "rule_key": "quarter-lounge",
+        "quote": "3 Lounge visits within India per calendar quarter on spends of ₹60,000 or more in the preceding calendar quarter"
+      },
+      {
+        "rule_key": "year-5-lakh",
+        "quote": "Rs. 5,000 worth flight vouchers on spends of Rs. 5 lakh and Rs. 7.5 lakh"
+      },
+      {
+        "rule_key": "year-5-lakh",
+        "quote": "Annual milestone of ₹ 5000 worth flight vouchers on spends of ₹ 5 lakhs and 7.5 lakhs"
+      },
+      {
+        "rule_key": "year-7-5-lakh",
+        "quote": "Rs. 5,000 worth flight vouchers on spends of Rs. 5 lakh and Rs. 7.5 lakh"
+      },
+      {
+        "rule_key": "year-7-5-lakh",
+        "quote": "Annual milestone of ₹ 5000 worth flight vouchers on spends of ₹ 5 lakhs and 7.5 lakhs"
+      },
+      {
+        "rule_key": "smartbuy-travel",
+        "quote": "| Flights and hotel bookings | ₹0.5 |"
+      },
+      {
+        "rule_key": "smartbuy-travel",
+        "quote": "Redemption of Reward Points for flights & hotel bookings on Smartbuy portal will be capped at 50,000 Reward Points per calendar month."
+      },
+      {
+        "rule_key": "smartbuy-travel",
+        "quote": "Redeem upto maximum of 70% on the travel bookings (Flights, hotels and experiences) using Reward Points."
+      },
+      {
+        "rule_key": "gold-catalogue",
+        "quote": "| Exclusive Gold Catalogue | ₹0.65 |"
+      },
+      {
+        "rule_key": "products-vouchers",
+        "quote": "| Products and Voucher | up to Rs 0.35 |"
+      },
+      {
+        "rule_key": "statement-credit",
+        "quote": "| statement balance | up to Rs 0.15 |"
+      },
+      {
+        "rule_key": "statement-credit",
+        "quote": "Redemption of Reward Points against statement balance (cashback redemption) will be capped at 50,000 Reward Points per calendar month."
+      },
+      {
+        "rule_key": "annual-fee",
+        "quote": "Joining/ Renewal Membership Fee of Rs. 2500 + Applicable Taxes."
+      },
+      {
+        "rule_key": "annual-fee",
+        "quote": "You can also get a renewal fee waiver by spending ₹4 lakh annually."
+      },
+      {
+        "rule_key": "air-miles",
+        "quote": "| Airmiles conversion | up to 0.5 airmiles |"
+      },
+      {
+        "rule_key": "smart-emi-reversal",
+        "quote": "Reward points accrued will be reversed if a retail transaction is converted into SmartEMI."
+      },
+      {
+        "rule_key": "inactive-card",
+        "quote": "If the Credit Card is not used for more than 365 days, Reward Points accrued will be nullified."
+      },
+      {
+        "rule_key": "vouchers-70-percent",
+        "quote": "For select Products & Vouchers, the redemption of Reward Points will be capped at 70% of the total value."
+      },
+      {
+        "rule_key": "lounge-abroad",
+        "quote": "6 Complimentary Lounge Access per calendar year outside India using Priority Pass"
+      },
+      {
+        "rule_key": "welcome-memberships",
+        "quote": "Complimentary Swiggy One and MMT Black Gold membership as Welcome benefits."
+      }
+    ],
+    "not_stated": [
+      {
+        "topic": "4 or 5 points",
+        "note": "One line on the page says \"4RPs on daily and retail spends\". The rewards section says 5 points per ₹200. This draft uses 5: check it against your own statement before approving."
+      },
+      {
+        "topic": "\"up to\" values",
+        "note": "Vouchers are \"up to\" ₹0.35 and statement credit \"up to\" ₹0.15 a point. The highest value is used."
+      },
+      {
+        "topic": "milestone year and spends",
+        "note": "The page says annual and quarterly, not card year or calendar year, and does not say here which purchases count. Card year and all purchases are used."
+      },
+      {
+        "topic": "insurance cap month",
+        "note": "\"Per month\" is read as a calendar month, as the grocery cap states."
+      }
+    ]
+  }
+}

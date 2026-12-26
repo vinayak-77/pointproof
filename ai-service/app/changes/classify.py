@@ -30,7 +30,6 @@ from app.changes.diff import Passage, is_cosmetic
 from app.errors import PermanentError
 from app.extraction.config import ModelsConfig
 from app.extraction.costs import cost_micros, priciest, to_usd, worst_case_micros
-from app.llm.mock import MODEL as MOCK_MODEL
 
 log = logging.getLogger(__name__)
 
@@ -111,7 +110,7 @@ class ChangeClassifier:
         core: Any,
         models: ModelsConfig,
         budget_usd: Decimal,
-        mocked: bool,
+        free_model: str | None = None,
         clock: Any = time.monotonic,
     ) -> None:
         self._client = client  # None: no model (live mode without a key), everything unclassified
@@ -119,7 +118,7 @@ class ChangeClassifier:
         self._models = models
         self._task = models.change
         self._budget_usd = budget_usd
-        self._mocked = mocked
+        self._free_model = free_model  # mock or a local model: $0, no budget check
         self._clock = clock
 
     async def label(self, passages: list[Passage], job_id: int) -> tuple[list[Labelled], str]:
@@ -146,7 +145,7 @@ class ChangeClassifier:
         if self._client is None or self._task is None:
             return {}, "none"
         user = document(passages)[:MAX_CHARS]
-        if not self._mocked and not await self._within_budget(len(SYSTEM) + len(user)):
+        if not self._free_model and not await self._within_budget(len(SYSTEM) + len(user)):
             return {}, "none"
         started = self._clock()
         try:
@@ -164,7 +163,7 @@ class ChangeClassifier:
             log.info("change labels: no answer (%s); passages left unclassified", e)
             return {}, "none"
         await self._log(job_id, response, int((self._clock() - started) * 1000))
-        model = MOCK_MODEL if self._mocked else getattr(response, "model", self._task.model)
+        model = self._free_model or getattr(response, "model", self._task.model)
         if response.stop_reason != "end_turn":
             return {}, model
         text = "".join(
@@ -190,12 +189,12 @@ class ChangeClassifier:
     async def _log(self, job_id: int, response: Any, latency_ms: int) -> None:
         assert self._task is not None
         usage = response.usage
-        model = MOCK_MODEL if self._mocked else getattr(response, "model", self._task.model)
+        model = self._free_model or getattr(response, "model", self._task.model)
         price = self._models.prices.get(model) or priciest(self._models.prices)
         cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0
         cost = (
             0
-            if self._mocked
+            if self._free_model
             else cost_micros(price, usage.input_tokens, usage.output_tokens, cache_read)
         )
         await self._core.post_llm_call(

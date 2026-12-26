@@ -9,6 +9,7 @@ import com.pointproof.core.pipeline.InternalPipelineController.IntakeResult;
 import com.pointproof.core.pipeline.InternalPipelineController.NewDocument;
 import com.pointproof.core.radar.ChangeDetection;
 import com.pointproof.core.support.ApiException;
+import com.pointproof.core.support.Hashes;
 import com.pointproof.core.support.Json;
 import java.util.List;
 import java.util.Optional;
@@ -16,8 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Change check for fetched documents (F2-S2). A document whose hash equals the latest document of the same source is
- * not stored again, so an unchanged terms page never leads to a second extraction.
+ * Change check for fetched documents (F2-S2). A document whose bytes or readable text equal the latest document of the
+ * same source is not stored again, so an unchanged terms page never leads to a second extraction. The text matters
+ * because a bank can serve copies of one page whose hidden ids differ (REAL C12).
  */
 @Service
 public class SourceDocumentIntake {
@@ -53,12 +55,18 @@ public class SourceDocumentIntake {
         CardSource source = cards.findSource(request.cardSourceId())
                 .orElseThrow(() -> ApiException.notFound("card source"));
         Optional<SourceDocument> latest = documents.latestForSource(source.id());
-        if (latest.isPresent() && latest.get().sha256().equals(request.sha256())) {
+        if (latest.isPresent() && same(latest.get(), request)) {
             return new IntakeResult(false, latest.get().id());
         }
         long id = documents.insert(source.cardId(), source.id(), request.url(), request.kind(), request.sha256(),
                 request.objectKey());
         return new IntakeResult(true, id);
+    }
+
+    private static boolean same(SourceDocument latest, NewDocument fetched) {
+        return latest.sha256().equals(fetched.sha256())
+                || (latest.normalisedText() != null && fetched.textSha256() != null
+                        && Hashes.sha256(latest.normalisedText()).equals(fetched.textSha256()));
     }
 
     @Transactional

@@ -12,7 +12,7 @@ import type { ChatCitation, ChatMessage, ChatOutcome, ChatStatus, ChatThread } f
 
 const EXAMPLES = [
   "Which card for dinner at Starbucks, ₹1,500?",
-  "What is the annual fee on Demo Bank Gold?",
+  "What annual fees do my cards charge?",
   "Do my cards give airport lounge access?",
 ];
 
@@ -20,6 +20,36 @@ type Turn = { question: string; answer: ChatMessage | null; status: string | nul
 
 /** The chat (F6): questions and checked answers as a ledger, citations as numbered marks that open the bank's words. */
 export function Chat({ status, thread }: { status: ChatStatus; thread: ChatThread | null }) {
+  // Another chat starts afresh. The chat just started here must not: it gets its id while the person is reading the
+  // first answer, and starting afresh would close an open source or drop a follow-up already sent.
+  const [slot, setSlot] = useState<{ n: number; own: number | null; arrived: boolean }>({ n: 0, own: null, arrived: false });
+  if (slot.own !== null) {
+    if (thread?.id === slot.own) {
+      if (!slot.arrived) setSlot({ ...slot, arrived: true });
+    } else if (thread || slot.arrived) {
+      setSlot({ n: slot.n + 1, own: null, arrived: false });
+    }
+  }
+  const key = slot.own === null && thread ? `chat-${thread.id}` : `new-${slot.n}`;
+  return (
+    <Conversation
+      key={key}
+      status={status}
+      thread={thread}
+      onStarted={(id) => setSlot((s) => ({ ...s, own: id, arrived: false }))}
+    />
+  );
+}
+
+function Conversation({
+  status,
+  thread,
+  onStarted,
+}: {
+  status: ChatStatus;
+  thread: ChatThread | null;
+  onStarted: (id: number) => void;
+}) {
   const router = useRouter();
   const [turns, setTurns] = useState<Turn[]>(() => pair(thread?.messages ?? []));
   const [conversation, setConversation] = useState<number | null>(thread?.id ?? null);
@@ -86,6 +116,7 @@ export function Chat({ status, thread }: { status: ChatStatus; thread: ChatThrea
             const id = data.conversation_id;
             if (conversation === null) {
               setConversation(id);
+              onStarted(id);
               window.history.replaceState(null, "", `/ask/chat?c=${id}`);
             }
           } else if (e.event === "status" && typeof data.text === "string") {

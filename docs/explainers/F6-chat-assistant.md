@@ -113,6 +113,11 @@ if response.stop_reason == "tool_use":
 - The question and earlier user turns go through `mask()` (card numbers, phones, emails, UPI ids).
 - Every call is logged to `llm_call` with purpose `chat` ($0 and model `mock` in mock mode). In live mode the client
   is the R1 `CappedClient`, so the monthly stop applies to chat too.
+- A reply written before any tool ran is asked for once more (`_look_again`: the question, earlier
+  questions and `LOOK_IT_UP`, but no earlier answers to copy); a second one becomes the template. A question
+  back to the person passes, and so does declining a question with no card word in it (`ABOUT_CARDS`). Without this, a
+  made-up reply with no figure in it had nothing to be checked against ([REAL D13](../decisions/REAL-local.md)).
+- Each tool result ends with the exact `[ref:...]` markers the reply may cite (`Evidence.markers`).
 - Mock mode: each file in `fixtures/llm/chat/` has `steps`, one per model call in the turn (C2).
 
 ## D. Grounding check
@@ -138,6 +143,9 @@ the source sheet (the bank's sentence in serif italic, host, "as read on" date, 
 list under each answer repeats the sources as full-size tap targets. Templated answers carry the line "Built straight
 from PointProof's figures". States: empty with three example questions, answering (status line), answered, template,
 declined, quota reached (429 notice with the form link), paused (notice with the form link), signed out.
+
+When a new chat gets its id, `Chat` keeps the same `Conversation` mounted, so an open source stays open; opening another
+chat or "New chat" starts a fresh one ([REAL D14](../decisions/REAL-local.md)).
 
 Evals: `uv run python -m app.evals.run_chat` scores the 25 labelled replies (14 bad caught, 0 false alarms);
 `--questions --user-id <id>` asks the 12 Demo Bank questions through a running stack.
@@ -165,7 +173,7 @@ failure would produce "Demo Bank Gold: ₹80.00 [1]. Demo Cashback: ₹15.00." (
 | --- | --- |
 | `core-api/.../chat/ChatIT` (6) | tools answer like the app, terms passages and search, a relayed turn with history and ownership, quota and budget refusals, apology when the AI service is down, budget levels |
 | `chat/TermChunksTest` (3) | sections, passage size, OR query |
-| `ai-service/tests/test_chat.py` (15) | recorded turns, citations, decline, regeneration, template, round limit, no model, masking and history, endpoint auth and SSE, number reading, rupee formatting |
+| `ai-service/tests/test_chat.py` (23) | recorded turns, citations, decline, regeneration, template, round limit, no model, masking and history, endpoint auth and SSE, number reading, rupee formatting |
 | `tests/test_chat_eval.py` (3) | grounding gate, question scoring, live runs need `--spend` |
 | `web/src/lib/chat.test.ts` (4) | SSE parsing, citation segments, wording |
 | `web/e2e/chat.spec.ts` (3) | answer with source sheet and follow-up, template and decline, paused state |

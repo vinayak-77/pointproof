@@ -25,7 +25,8 @@ public class InternalPipelineController {
 
     public record NewDocument(@NotNull Long jobId, @NotNull Long cardSourceId, @NotBlank String url,
             @NotBlank @Pattern(regexp = "html|pdf") String kind,
-            @NotBlank @Pattern(regexp = "[0-9a-f]{64}") String sha256, @NotBlank String objectKey) {
+            @NotBlank @Pattern(regexp = "[0-9a-f]{64}") String sha256, @NotBlank String objectKey,
+            @Pattern(regexp = "[0-9a-f]{64}") String textSha256) {
     }
 
     public record IntakeResult(boolean changed, Long sourceDocumentId) {

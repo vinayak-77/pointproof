@@ -44,7 +44,9 @@ class FakeCore:
 def classifier(core: FakeCore, client: Any = None, mocked: bool = True) -> ChangeClassifier:
     if client is None and mocked:
         client = MockAnthropic("change")
-    return ChangeClassifier(client, core, get_models(), Decimal("1"), mocked=mocked)
+    return ChangeClassifier(
+        client, core, get_models(), Decimal("1"), free_model="mock" if mocked else None
+    )
 
 
 def test_sections_split_by_heading_with_one_block_per_table_row() -> None:
@@ -233,3 +235,19 @@ async def test_the_job_reads_both_texts_and_posts_the_labelled_passages() -> Non
 def test_the_worker_listens_for_diff_jobs() -> None:
     assert "jobs:terms.diff" in STREAMS
     assert list(build_handlers(diff=object())) == ["terms.diff"]
+
+
+def test_each_clause_of_a_pdf_list_is_its_own_passage() -> None:
+    old = (
+        "[page 1]\nTerms\n1. No points on fuel\n2. Groceries are capped at 2000\npoints a month\n"
+        "3. Points last 2 years\n• 5X is capped at 5000 a month."
+    )
+    new = (
+        "[page 1]\nTerms\n1. No points on fuel\n2. No points on wallet loads\n"
+        "3. Groceries are capped at 2000\npoints a month\n4. Points last 2 years\n"
+        "• 5X is capped at 2500 a month."
+    )
+    assert [(p.old_text, p.new_text) for p in diff(old, new)] == [
+        (None, "2. No points on wallet loads"),
+        ("• 5X is capped at 5000 a month.", "• 5X is capped at 2500 a month."),
+    ]
