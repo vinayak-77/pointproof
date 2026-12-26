@@ -45,6 +45,18 @@ the engine's tests in `core-api/engine`.
 - **"The statement on screen is made up."** The app reads real ones the same way.
 - **"Two cards, one computer, no users yet."**
 
+## What changes at full launch
+
+| Part | Now | At launch | Cost |
+| --- | --- | --- | --- |
+| Where it runs | Your Mac, localhost | One small server with a domain and HTTPS | A monthly fee, not chosen yet |
+| AI for chat and statements | Free model on the Mac | A paid model, by setting `LLM_MODE=live` and a key | Capped in code at $10 a month |
+| Reading a new card's terms | Two stored readings | A paid model reads them, a person still approves | Capped in code at $5 in all |
+| Sign-in email | Shown by `./pointproof.sh code`, or your Gmail | An email service | Depends on the service |
+| Who can join | Only you | Invited people first (`INVITE_ONLY=true`) | None |
+
+The engine, the review, the checks on quotes and figures, and the pages stay the same.
+
 ## Video script (about two and a half minutes)
 
 Record at 1280 px wide, light mode, with QuickTime. Have the chat answer and the statement ready in tabs, and cut the waiting.
