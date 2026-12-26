@@ -53,6 +53,7 @@ public class RecommendService {
     private final AccountService accounts;
     private final MerchantCategoriser categoriser;
     private final SpendService spends;
+    private final SpendHistory spendHistory;
     private final RuleSetRepository ruleSets;
     private final ReviewRepository review;
     private final RuleSetParser parser = new RuleSetParser();
@@ -60,7 +61,8 @@ public class RecommendService {
     private final PeriodStates periodStates = new PeriodStates();
 
     public RecommendService(JdbcClient jdbc, AccountService accounts, MerchantCategoriser categoriser,
-            SpendService spends, RuleSetRepository ruleSets, ReviewRepository review) {
+            SpendService spends, SpendHistory spendHistory, RuleSetRepository ruleSets, ReviewRepository review) {
+        this.spendHistory = spendHistory;
         this.jdbc = jdbc;
         this.accounts = accounts;
         this.categoriser = categoriser;
@@ -190,7 +192,7 @@ public class RecommendService {
         RuleSet rules = parser.parse(row.rules());
         PeriodWindows windows = new PeriodWindows(w.statementDay(), w.anniversaryMonth());
         LocalDate opened = w.anniversaryYear() == null ? null : LocalDate.of(w.anniversaryYear(), w.anniversaryMonth(), 1);
-        List<Purchase> history = spends.purchases(w.id(), purchase.date().minusDays(SpendService.KEEP_DAYS));
+        List<Purchase> history = spendHistory.purchases(w.id(), purchase.date().minusDays(SpendService.KEEP_DAYS));
         PeriodStates.Replay replay = periodStates.replay(rules, windows, opened, history, purchase.date());
         RewardResult result = engine.evaluate(rules, purchase, replay.state());
 
