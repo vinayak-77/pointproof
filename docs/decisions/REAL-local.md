@@ -176,3 +176,15 @@ fictional localhost demo of the same day (PR #26). Made by Claude, open for his 
   1. Do not refresh after an answer. Not chosen: the list of earlier chats and the question count would go stale.
   2. Never start afresh. Not chosen: "New chat" would keep showing the old one.
 - **Revisit if:** each chat gets its own route.
+
+### D15. A bank page is unchanged when its readable text is unchanged
+
+- **Area:** backend
+- **Decision:** `terms.fetch` sends `text_sha256`, the hash of the normalised text. `SourceDocumentIntake` compares it with
+  the hash of the stored text; equal bytes or equal text both mean unchanged.
+- **Why:** one HSBC page gets new hidden HTML on every load, so comparing bytes asked for a review every day (C12).
+- **Alternatives considered:**
+  1. Strip known changing parts of the HTML before hashing. Not chosen: each bank needs its own list, and it goes stale.
+  2. Compare after the extract job was queued. Not chosen: the draft would already exist, or be made and withdrawn.
+  3. A `text_sha256` column. Not chosen: the text is stored, so a migration would repeat a fact.
+- **Revisit if:** a bank changes something that matters outside the page's text, such as an image of the fee table.

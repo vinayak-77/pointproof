@@ -157,7 +157,8 @@ one block. Clause numbers are ignored, so one new clause does not mark all the l
 changed; the model only labels it, and any figure in its summary must appear in the text.
 
 The check runs once a day. It starts at 02:30 and repeats every hour, so a laptop that was asleep catches up; the
-`radar_run` row for the date makes every later run that day do nothing (D12).
+`radar_run` row for the date makes every later run that day do nothing (D12). A page whose readable text is the same is unchanged, even when its
+hidden HTML is not (D15).
 
 ## How it is tested
 

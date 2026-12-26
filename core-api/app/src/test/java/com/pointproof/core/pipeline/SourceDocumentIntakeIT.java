@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pointproof.core.job.JobLifecycleService;
 import com.pointproof.core.support.DbCleaner;
+import com.pointproof.core.support.Hashes;
 import com.pointproof.core.support.Redis;
 import com.pointproof.core.support.TestContainersConfig;
 import com.pointproof.core.support.TestData;
@@ -105,6 +106,28 @@ class SourceDocumentIntakeIT {
         assertThat(first.body()).contains("\"changed\":true");
         assertThat(second.body()).contains("\"changed\":false");
         assertThat(documentCount()).isEqualTo(1);
+    }
+
+    @Test
+    void newBytesWithTheSameTextAreUnchangedButNewTextIsNot() {
+        postDocument(fetches.get(0), SHA_A);
+        long id = jdbc.sql("SELECT id FROM source_document").query(Long.class).single();
+        http.put("/internal/source-documents/" + id + "/text", TestHttp.SERVICE,
+                "{\"text\": \"Earn 4 points per ₹150\"}");
+
+        assertThat(postDocument(fetches.get(0), SHA_B, "Earn 4 points per ₹150").body())
+                .contains("\"changed\":false");
+        assertThat(documentCount()).isEqualTo(1);
+        assertThat(postDocument(fetches.get(0), SHA_C, "Earn 2 points per ₹150").body())
+                .contains("\"changed\":true");
+    }
+
+    HttpResponse<String> postDocument(long[] fetch, String sha, String text) {
+        String body = """
+                {"job_id": %d, "card_source_id": %d, "url": "https://www.demo-bank.example/gold", "kind": "html",
+                 "sha256": "%s", "object_key": "raw/%s", "text_sha256": "%s"}"""
+                .formatted(fetch[0], fetch[1], sha, sha, Hashes.sha256(text));
+        return http.post("/internal/source-documents", TestHttp.SERVICE, body);
     }
 
     @Test
