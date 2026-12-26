@@ -1,0 +1,134 @@
+{
+  "_note": "Mock answer (LLM_MODE=mock or local). Hand-written from the fictional Demo Bank page in app/demo/bank_pages/; not a real model output.",
+  "match": "Card slug: demo-everyday.",
+  "stop_reason": "end_turn",
+  "output": {
+    "rule_set": {
+      "schema_version": 2,
+      "card": "demo-everyday",
+      "version": 1,
+      "currency": "INR",
+      "reward_unit": "cashback",
+      "earn": {
+        "key": "base",
+        "type": "percent",
+        "percent": 1,
+        "rounding": "floor_per_txn",
+        "min_txn_amount": 100
+      },
+      "accelerators": [
+        {
+          "key": "food-10pct",
+          "when": {
+            "categories": [
+              "dining",
+              "food_delivery",
+              "groceries"
+            ]
+          },
+          "earn": {
+            "type": "percent",
+            "percent": 10
+          },
+          "cap": "food-cap"
+        }
+      ],
+      "caps": [
+        {
+          "key": "food-cap",
+          "limit": 1000,
+          "period": "calendar_month",
+          "applies_to": "bonus_only"
+        }
+      ],
+      "exclusions": [
+        {
+          "key": "no-fuel-rent-wallet",
+          "when": {
+            "categories": [
+              "fuel",
+              "rent",
+              "wallet_load"
+            ]
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        },
+        {
+          "key": "no-international",
+          "when": {
+            "international": true
+          },
+          "excludes_from": [
+            "earn"
+          ]
+        }
+      ],
+      "milestones": [
+        {
+          "key": "quarter-1l",
+          "spend_threshold": 100000,
+          "period": "calendar_quarter",
+          "reward": {
+            "type": "voucher",
+            "value": 1000,
+            "description": "Demo Shop voucher"
+          }
+        }
+      ],
+      "fees": {
+        "key": "fees",
+        "annual_fee": 999,
+        "waiver_spend": 200000
+      },
+      "not_modelled": [
+        {
+          "key": "portal-offer",
+          "quote": "Extra cashback on the Demo Bank offers portal, as listed there each month.",
+          "reason": "Portal offers change monthly and are not in the card's terms."
+        }
+      ]
+    },
+    "citations": [
+      {
+        "rule_key": "base",
+        "quote": "Earn 1% cashback on every purchase of ₹100 or more."
+      },
+      {
+        "rule_key": "food-10pct",
+        "quote": "Earn 10% cashback on dining, food delivery and groceries, capped at ₹1,000 bonus cashback per calendar month."
+      },
+      {
+        "rule_key": "food-cap",
+        "quote": "Earn 10% cashback on dining, food delivery and groceries, capped at ₹1,000 bonus cashback per calendar month."
+      },
+      {
+        "rule_key": "no-fuel-rent-wallet",
+        "quote": "No cashback is earned on fuel, rent, wallet loads or purchases outside India."
+      },
+      {
+        "rule_key": "no-international",
+        "quote": "No cashback is earned on fuel, rent, wallet loads or purchases outside India."
+      },
+      {
+        "rule_key": "quarter-1l",
+        "quote": "Spend ₹1,00,000 in a calendar quarter and get a Demo Shop voucher worth ₹1,000."
+      },
+      {
+        "rule_key": "fees",
+        "quote": "₹999, waived on spends of ₹2,00,000 in a year"
+      },
+      {
+        "rule_key": "portal-offer",
+        "quote": "Extra cashback on the Demo Bank offers portal, as listed there each month."
+      }
+    ],
+    "not_stated": [
+      {
+        "topic": "exclusions and milestones",
+        "note": "The page does not say whether excluded purchases count towards the milestone or the fee waiver."
+      }
+    ]
+  }
+}

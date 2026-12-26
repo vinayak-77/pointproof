@@ -16,9 +16,11 @@ type GoogleId = {
   };
 };
 
-export function SignInForm({ next, googleClientId }: { next: string; googleClientId: string | null }) {
+type Props = { next: string; googleClientId: string | null; demoEmail?: string };
+
+export function SignInForm({ next, googleClientId, demoEmail = "" }: Props) {
   const [step, setStep] = useState<"email" | "code">("email");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(demoEmail);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();

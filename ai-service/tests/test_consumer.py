@@ -2,7 +2,7 @@ import fakeredis
 import pytest
 
 from app.errors import PermanentError, RetryableError
-from app.worker.consumer import Consumer
+from app.worker.consumer import BLOCK_MS, Consumer, redis_for_worker
 from tests.conftest import FakeCore
 
 pytestmark = pytest.mark.anyio
@@ -136,3 +136,23 @@ async def test_message_of_a_crashed_worker_is_reclaimed_and_processed():
     assert await consumer.reclaim() == 1
     assert done == [7]
     assert await pending(redis) == 0
+
+
+async def test_a_job_queued_before_the_first_worker_started_is_done():
+    core = FakeCore(job_route())
+    redis = fakeredis.FakeAsyncRedis()
+    await redis.xadd(STREAM, {"job_id": "7", "type": "terms.fetch"})
+
+    async def handler(job):
+        return {}
+
+    consumer = Consumer(
+        redis, core.client, {"terms.fetch": handler}, streams=(STREAM,), block_ms=10
+    )
+    await consumer.ensure_groups()
+    assert await consumer.run_once() == 1
+
+
+async def test_the_socket_waits_longer_than_the_blocking_read():
+    options = redis_for_worker("redis://localhost:6379").connection_pool.connection_kwargs
+    assert options["socket_timeout"] > BLOCK_MS / 1000

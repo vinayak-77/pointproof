@@ -29,6 +29,15 @@ STREAMS = (
 )
 
 
+BLOCK_MS = 5000
+
+
+def redis_for_worker(url: str) -> Redis:
+    """The worker waits BLOCK_MS inside one read. redis-py gives up on any read after 5 seconds by
+    default, which is the same moment: it would drop the connection, and with it a job just sent."""
+    return Redis.from_url(url, socket_timeout=BLOCK_MS / 1000 + 25)
+
+
 class Consumer:
     def __init__(
         self,
@@ -38,7 +47,7 @@ class Consumer:
         streams: tuple[str, ...] = STREAMS,
         group: str = "ai-service",
         consumer: str = "worker-1",
-        block_ms: int = 5000,
+        block_ms: int = BLOCK_MS,
         claim_idle_ms: int = 600_000,
     ) -> None:
         self.redis = redis
@@ -53,7 +62,9 @@ class Consumer:
     async def ensure_groups(self) -> None:
         for stream in self.streams:
             try:
-                await self.redis.xgroup_create(stream, self.group, id="$", mkstream=True)
+                # From the start of the stream: jobs queued before the first worker ever ran count
+                # too. An existing group keeps its place (BUSYGROUP below).
+                await self.redis.xgroup_create(stream, self.group, id="0", mkstream=True)
             except ResponseError as e:
                 if "BUSYGROUP" not in str(e):
                     raise

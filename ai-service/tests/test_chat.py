@@ -6,6 +6,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+import anthropic
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -14,7 +16,7 @@ from app.chat.api import agent_factory
 from app.chat.grounding import Evidence, check, numbers, rupees, template
 from app.chat.tools import ToolResult
 from app.extraction.config import get_models
-from app.llm.mock import MockAnthropic
+from app.llm.mock import MockAnthropic, client_for
 from app.main import app
 from app.settings import Settings, get_settings
 
@@ -228,6 +230,19 @@ async def test_two_failures_give_the_templated_answer_from_tool_output(tmp_path:
 
 
 @pytest.mark.anyio
+async def test_a_recording_made_stale_by_new_terms_gives_the_engine_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The demo's "bank changed its terms" step: the committed recording still says ₹80.00.
+    gold, cashback = RECOMMEND["cards"]
+    changed = {**RECOMMEND, "cards": [{**gold, "earned": 200, "value": "40.00"}, cashback]}
+    monkeypatch.setitem(globals(), "RECOMMEND", changed)
+    answer = answer_of(await run(agent(FakeCore())[0], "Which card for ₹1,500 at Starbucks?"))
+    assert answer["outcome"] == "template"
+    assert "Demo Bank Gold: ₹40.00" in answer["text"] and "80.00" not in answer["text"]
+
+
+@pytest.mark.anyio
 async def test_the_tool_round_limit_ends_the_turn(tmp_path: Path) -> None:
     write_case(tmp_path, "a", "loop", [recommend_step()] * (MAX_ROUNDS + 1))
     core = FakeCore()
@@ -323,3 +338,71 @@ def test_questions_are_length_checked(message: str) -> None:
         assert r.status_code == 422
     finally:
         app.dependency_overrides.clear()
+
+
+# ---- LLM_MODE=local: a free model on this machine (Ollama) ----
+
+
+def local_settings() -> Settings:
+    return Settings(
+        _env_file=None, llm_mode="local", anthropic_api_key="real-key", local_llm_model="m"
+    )
+
+
+def test_local_mode_is_for_chat_only_and_never_gets_the_real_key() -> None:
+    chat = client_for(local_settings(), "chat")
+    assert isinstance(chat, anthropic.AsyncAnthropic)
+    assert str(chat.base_url).startswith("http://localhost:11434")
+    assert chat.api_key == "local"
+    for purpose in ("extract", "statement", "change"):
+        assert isinstance(client_for(local_settings(), purpose), MockAnthropic)
+
+
+def local_agent(core: FakeCore, handler: Any) -> ChatAgent:
+    client = anthropic.AsyncAnthropic(
+        base_url="http://model.test",
+        api_key="local",
+        max_retries=0,
+        http_client=anthropic.DefaultAsyncHttpxClient(transport=httpx2.MockTransport(handler)),
+    )
+    return ChatAgent(client, core, get_models(), mocked=False, local_model="m")
+
+
+@pytest.mark.anyio
+async def test_a_local_turn_is_checked_and_logged_at_zero_cost() -> None:
+    core = FakeCore()
+    sent: list[dict[str, Any]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        sent.append(body)
+        # The first answer invents a figure; the check sends it back once, then gives the template.
+        step = recommend_step() if len(sent) == 1 else text_step("Demo Bank Gold earns ₹999.")
+        usage = {"input_tokens": 50, "output_tokens": 9}
+        return httpx2.Response(
+            200, json={"id": "x", "type": "message", "role": "assistant", "model": "m",
+                       "usage": usage, **step}
+        )  # fmt: skip
+
+    events = await run(local_agent(core, handler), "₹1,500 at Starbucks, which card?")
+    assert answer_of(events)["outcome"] == "template"
+    assert "999" not in answer_of(events)["text"]
+    assert len(sent) == 3
+    assert sent[0]["model"] == "m" and isinstance(sent[0]["system"], str)
+    assert "output_config" not in sent[0]
+    assert {(c["model"], c["cost_usd_micros"]) for c in core.llm_calls} == {("local/m", 0)}
+
+
+@pytest.mark.anyio
+async def test_a_model_that_is_not_running_is_an_apology_not_a_crash() -> None:
+    def refuse(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("refused")
+
+    events = await run(local_agent(FakeCore(), refuse), "Which card at Starbucks?")
+    assert answer_of(events)["text"] == UNAVAILABLE
+
+    def missing(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(404, json={"error": {"type": "not_found", "message": "no model"}})
+
+    events = await run(local_agent(FakeCore(), missing), "Which card at Starbucks?")
+    assert answer_of(events)["text"] == UNAVAILABLE

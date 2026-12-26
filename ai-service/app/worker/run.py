@@ -4,19 +4,17 @@ import asyncio
 import logging
 import signal
 
-from redis.asyncio import Redis
-
 from app.core_client import CoreClient
 from app.object_store import S3ObjectStore
 from app.settings import get_settings
-from app.worker.consumer import Consumer
+from app.worker.consumer import Consumer, redis_for_worker
 from app.worker.handlers import build_handlers
 
 
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = get_settings()
-    redis = Redis.from_url(settings.redis_url)
+    redis = redis_for_worker(settings.redis_url)
     core = CoreClient(settings.core_api_url, settings.service_token)
     store = S3ObjectStore(
         settings.object_store_url,

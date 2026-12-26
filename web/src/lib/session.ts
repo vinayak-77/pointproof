@@ -3,6 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { secureCookies } from "./cookies";
 import { CoreError } from "./core";
 import { publicCore } from "./public";
 
@@ -25,7 +26,7 @@ const BASE = (process.env.CORE_API_URL ?? "http://localhost:8080").replace(/\/$/
 export function cookieOptions(expiresAt: string) {
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: secureCookies(),
     sameSite: "lax" as const,
     path: "/",
     expires: new Date(expiresAt),
