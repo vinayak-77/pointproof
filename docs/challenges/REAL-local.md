@@ -109,8 +109,12 @@ found the first time every service ran together.
 - **Why it was hard:** the check had done its job, so nothing wrong was shown. Reading why it passed or failed showed a
   gap: a made-up answer with no number and no source would have been let through. Recorded answers always call their
   tools, so no test could show this.
-- **What we tried:** naming benefits and terms in the prompt.
-- **Resolution:** a reply before any lookup is sent back once, then replaced ([D13](../decisions/REAL-local.md)).
+- **What we tried:** naming benefits and terms in the prompt, which helped only a first question. Sending the reply back
+  made the model search, but for the topic of an earlier question. Asking without the earlier answers fixed the search,
+  and then the model misspelt the source keys.
+- **Resolution:** a reply before any lookup is asked for once more without earlier answers to copy, then replaced
+  ([D13](../decisions/REAL-local.md)). Each tool result now ends with the exact source markers to copy. A search limited
+  to a misspelt card searches every card. Lounge, fee and best-card questions then came back right with their sources.
 - **Lesson:** a check that compares claims with evidence must also ask whether there is any evidence.
 
 ## C11. The first answer's source sheet closed by itself

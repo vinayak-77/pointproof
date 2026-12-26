@@ -96,6 +96,10 @@ class Evidence:
     def add_question(self, text: str) -> None:
         self.allowed |= numbers(text)
 
+    def markers(self) -> str:
+        """The exact markers a reply may cite now, for the model to copy instead of building."""
+        return " ".join(f"[ref:{key}]" for key in self.sources)
+
     def add(self, result: ToolResult) -> None:
         self.results.append(result)
         try:

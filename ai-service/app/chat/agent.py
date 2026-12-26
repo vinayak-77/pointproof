@@ -121,6 +121,21 @@ class ChatAgent:
             messages.append({"role": "user", "content": content})
         return messages
 
+    def _look_again(self, request: dict[str, Any]) -> list[dict[str, Any]]:
+        """The question once more, without earlier answers: a small model copies them, and they
+        show an answer with no lookup before it."""
+        asked = [
+            mask(str(t["text"]))
+            for t in request.get("history") or []
+            if t.get("role") == "user" and t.get("text")
+        ]
+        parts = [str(request["summary"])] if request.get("summary") else []
+        parts += asked
+        earlier = "\n".join(parts)
+        content = f"<earlier_questions>{earlier}</earlier_questions>\n\n" if earlier else ""
+        content += f"{mask(str(request['message']))}\n\n({LOOK_IT_UP})"
+        return [{"role": "user", "content": content}]
+
     async def turn(self, request: dict[str, Any]) -> AsyncIterator[Event]:
         """Yields status events, then one answer event, then done."""
         conversation_id = int(request["conversation_id"])
@@ -158,12 +173,15 @@ class ChatAgent:
                     yield Event("status", {"text": STATUS.get(block.name, "Looking this up")})
                     result = await runner.run(block.name, block.input)
                     evidence.add(result)
+                    content = result.text
+                    if evidence.sources:
+                        content += f"\n\nSources you may cite, copied exactly: {evidence.markers()}"
                     results.append(
-                        {"type": "tool_result", "tool_use_id": block.id, "content": result.text}
+                        {"type": "tool_result", "tool_use_id": block.id, "content": content}
                     )
                 messages.append({"role": "user", "content": results})
                 continue
-            text = _text(response)
+            text = _text(response).replace("**", "")  # the page shows plain text
             if response.stop_reason != "end_turn" or not text:
                 checked, outcome = template(evidence), "template"
                 break
@@ -176,10 +194,7 @@ class ChatAgent:
                 # A small model sometimes declines or answers from memory without looking.
                 if not sent_to_look and output_tokens <= TURN_OUTPUT_TOKENS:
                     sent_to_look = True
-                    messages.append(
-                        {"role": "assistant", "content": [_block_dict(b) for b in response.content]}
-                    )
-                    messages.append({"role": "user", "content": LOOK_IT_UP})
+                    messages = self._look_again(request)
                     continue
                 if not declined:
                     log.info("chat turn %s: answered twice without a tool", conversation_id)
@@ -208,10 +223,13 @@ class ChatAgent:
                 what.append("the numbers " + ", ".join(attempt.unknown_numbers))
             if attempt.unknown_sources:
                 what.append("the source keys " + ", ".join(attempt.unknown_sources))
+            retry = REGENERATE.format(
+                what=" and ".join(what), markers=evidence.markers() or "none, so cite nothing"
+            )
             messages.append(
                 {"role": "assistant", "content": [_block_dict(b) for b in response.content]}
             )
-            messages.append({"role": "user", "content": REGENERATE.format(what=" and ".join(what))})
+            messages.append({"role": "user", "content": retry})
         answer = {"text": checked.text, "citations": checked.citations, "outcome": outcome}
         try:
             await self._core.post_chat_answer(

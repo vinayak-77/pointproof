@@ -153,7 +153,8 @@ fictional localhost demo of the same day (PR #26). Made by Claude, open for his 
 ### D13. A chat answer counts only after the model has looked something up
 
 - **Area:** AI
-- **Decision:** a reply written before any tool ran is sent back once with "look it up". A second one is replaced by the
+- **Decision:** a reply written before any tool ran is asked for once more, with "look it up" and with the
+  earlier questions but not the earlier answers. A second one is replaced by the
   standard reply. Two replies are allowed without a lookup: a question back to the person, and declining a question that
   has no card word in it (fee, lounge, points and so on).
 - **Why:** the check on figures compares a reply with what the tools returned. A reply with no number and no source, such

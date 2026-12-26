@@ -157,7 +157,12 @@ class ToolRunner:
             params = {"q": str(args.get("query", ""))}
             if args.get("card_slug"):
                 params["card"] = str(args["card_slug"])
-            return str(await core.agent_raw("GET", "/internal/agent/terms", params=params))
+            found = str(await core.agent_raw("GET", "/internal/agent/terms", params=params))
+            if found.strip() == "[]" and "card" in params:
+                # Models misspell slugs. Every passage names its card, so all cards is safe.
+                params = {"q": params["q"]}
+                found = str(await core.agent_raw("GET", "/internal/agent/terms", params=params))
+            return found
         if name == "compare_new_card":
             return str(await core.agent_raw("GET", f"{self._user}/compare"))
         return '{"error": "no such tool"}'
