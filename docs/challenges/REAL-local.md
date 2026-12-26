@@ -134,8 +134,9 @@ found the first time every service ran together.
 - **Problem:** HSBC's page came back as "changed" 30 minutes after the first fetch, and a second draft of the same rules
   was waiting for review. The comparison of the two texts had found 0 changed passages.
 - **Why it was hard:** every part said it had succeeded. The change check compared a hash of the page's bytes, and HSBC
-  puts something new in the hidden HTML on every load. HDFC's page does not, and neither does any test page.
+  serves copies of the page whose hidden ids in the footer differ (`srch_link_3`, `content_link_3` or none). HDFC's page
+  did not differ, and neither does any test page.
 - **What we tried:** hashing the stored readable text of both fetches: the same, 6,925 characters.
 - **Resolution:** the worker also sends a hash of the readable text, and core-api treats equal text as unchanged
-  ([D15](../decisions/REAL-local.md)).
+  ([D15](../decisions/REAL-local.md)). A later real fetch brought a third copy and was reported as unchanged.
 - **Lesson:** decide what "changed" means to the person who has to act on it, not to the file.

@@ -182,7 +182,7 @@ fictional localhost demo of the same day (PR #26). Made by Claude, open for his 
 - **Area:** backend
 - **Decision:** `terms.fetch` sends `text_sha256`, the hash of the normalised text. `SourceDocumentIntake` compares it with
   the hash of the stored text; equal bytes or equal text both mean unchanged.
-- **Why:** one HSBC page gets new hidden HTML on every load, so comparing bytes asked for a review every day (C12).
+- **Why:** HSBC serves copies of one page whose hidden ids differ, so comparing bytes asked for reviews of nothing (C12).
 - **Alternatives considered:**
   1. Strip known changing parts of the HTML before hashing. Not chosen: each bank needs its own list, and it goes stale.
   2. Compare after the extract job was queued. Not chosen: the draft would already exist, or be made and withdrawn.

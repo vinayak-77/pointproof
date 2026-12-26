@@ -17,7 +17,7 @@ def raw_key(sha256: str) -> str:
 
 
 async def _text_sha256(body: bytes, kind: str, url: str) -> str | None:
-    """Hash of the text people read, so a hidden id that changes on every load is no change.
+    """Hash of the text people read, so a hidden id that differs between loads is no change.
     None when there is no text: the extract job reports that problem."""
     try:
         text = await asyncio.to_thread(normalise, body, kind, pages_in(url))

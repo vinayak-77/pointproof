@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Change check for fetched documents (F2-S2). A document whose bytes or readable text equal the latest document of the
  * same source is not stored again, so an unchanged terms page never leads to a second extraction. The text matters
- * because a bank's page can carry a new hidden id on every load (REAL C12).
+ * because a bank can serve copies of one page whose hidden ids differ (REAL C12).
  */
 @Service
 public class SourceDocumentIntake {
