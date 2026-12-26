@@ -132,6 +132,7 @@ if spent_micros + worst > self._budget_micros:
     raise PermanentError(...)
 ```
 
+- **Mock mode (D41 to D43, added 2026-12-20):** `LLM_MODE=mock`, the default, answers the call from `ai-service/fixtures/llm/extract/*.json` (the recording whose `match`, here `Card slug: demo-bank-gold.`, appears in the user message) with model `mock` and zero tokens, so it is logged at $0. The cache key and the draft then say `mock`, never the real model (C7). `LLM_MODE=live` with `ANTHROPIC_API_KEY` uses the real API.
 - **Cache:** the result is stored at `extractions/{sha256(sorted doc hashes + prompt version + model)}.json` before core is called, so a retried callback never pays again.
 
 ## 4. Validation, review and publish (Tasks 8 to 11)

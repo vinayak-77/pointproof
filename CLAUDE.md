@@ -40,6 +40,7 @@ docs/explainers/   How each feature works: flows, code and worked examples (see 
 - Cache: per-merchant categories, identical prompts (prompt caching), extraction results by document hash.
 - Log every LLM call with model, tokens, cost and latency.
 - Tests never call the real API. Use recorded fixtures.
+- `LLM_MODE=mock` (the default) answers every model call from `ai-service/fixtures/llm/<purpose>/` at $0. A new LLM feature adds its recordings there; only `LLM_MODE=live` with a key spends money.
 
 ## Coding standards
 

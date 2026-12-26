@@ -4,16 +4,18 @@ from typing import Any
 
 from app.errors import PermanentError
 from app.extraction.config import get_models
-from app.extraction.extract import ExtractHandler
+from app.extraction.extract import PURPOSE, ExtractHandler
 from app.extraction.llm import ClaudeExtractor
 from app.fetch.fetcher import Fetcher, new_client
 from app.fetch.handler import FetchHandler
 from app.fetch.politeness import Politeness
+from app.llm.mock import MockAnthropic, client_for
 
 
 class _NoApiKey:
-    """Stands in for the Claude client when ANTHROPIC_API_KEY is not set: extraction fails clearly
-    instead of the worker refusing to start (fetching still works without a key)."""
+    """Stands in for the Claude client when LLM_MODE=live but ANTHROPIC_API_KEY is not set:
+    extraction fails clearly instead of the worker refusing to start (fetching still works
+    without a key)."""
 
     @property
     def beta(self) -> Any:
@@ -23,17 +25,18 @@ class _NoApiKey:
 def build_pipeline_handlers(settings: Any, core: Any, store: Any, redis: Any) -> dict[str, Any]:
     fetcher = Fetcher(new_client(), redis, Politeness(redis))
     models = get_models()
-    if settings.anthropic_api_key:
-        import anthropic
-
-        client: Any = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key, max_retries=2)
-    else:
+    if settings.llm_mode == "live" and settings.anthropic_api_key:
+        client: Any = client_for(settings, PURPOSE)
+    elif settings.llm_mode == "live":
         client = _NoApiKey()
+    else:
+        client = MockAnthropic(PURPOSE)
     extract = ExtractHandler(
         core,
         store,
         ClaudeExtractor(client, models.extract),
         models,
         settings.llm_extract_budget_usd,
+        mocked=isinstance(client, MockAnthropic),
     )
     return {"fetch": FetchHandler(fetcher, store, core), "extract": extract}

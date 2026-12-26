@@ -1,0 +1,131 @@
+"""LLM_MODE=mock: a stand-in for anthropic.AsyncAnthropic that never calls the API and costs
+nothing.
+
+Answers come from recorded files in ai-service/fixtures/llm/<purpose>/*.json. Each file has a
+"match" string; the first file whose match appears in the request's last user message answers
+(files are read in name order). A file named default.json answers anything else. With no match the
+call fails as a permanent error, so a missing recording is visible instead of a made-up answer.
+
+Every answer reports model "mock" and zero tokens, so it is logged like a real call at $0.
+Recorded answers are written by hand from the fictional Demo Bank fixtures; they are not model
+output.
+"""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+from app.errors import PermanentError
+
+FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "llm"
+MODEL = "mock"
+
+
+@dataclass(frozen=True)
+class Recording:
+    name: str
+    match: str | None
+    stop_reason: str
+    output: Any
+
+
+def load(purpose: str, root: Path = FIXTURES) -> list[Recording]:
+    folder = root / purpose
+    if not folder.is_dir():
+        return []
+    out = []
+    for path in sorted(folder.glob("*.json")):
+        raw = json.loads(path.read_text())
+        out.append(
+            Recording(
+                name=path.stem,
+                match=None if path.stem == "default" else raw["match"],
+                stop_reason=raw.get("stop_reason", "end_turn"),
+                output=raw["output"],
+            )
+        )
+    # default.json last, whatever its name sorts to.
+    return sorted(out, key=lambda r: r.match is None)
+
+
+def last_user_text(messages: list[dict[str, Any]]) -> str:
+    for m in reversed(messages):
+        if m.get("role") != "user":
+            continue
+        content = m.get("content")
+        if isinstance(content, str):
+            return content
+        parts = [
+            b.get("text", "") if isinstance(b, dict) else getattr(b, "text", "")
+            for b in content or []
+        ]
+        return "\n".join(parts)
+    return ""
+
+
+def message(recording: Recording) -> SimpleNamespace:
+    text = recording.output if isinstance(recording.output, str) else json.dumps(recording.output)
+    return SimpleNamespace(
+        id=f"mock_{recording.name}",
+        model=MODEL,
+        stop_reason=recording.stop_reason,
+        stop_details=None,
+        usage=SimpleNamespace(input_tokens=0, output_tokens=0, cache_read_input_tokens=0),
+        content=[SimpleNamespace(type="text", text=text)],
+    )
+
+
+class _Stream:
+    def __init__(self, msg: SimpleNamespace) -> None:
+        self._msg = msg
+
+    async def __aenter__(self) -> "_Stream":
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        return None
+
+    async def get_final_message(self) -> SimpleNamespace:
+        return self._msg
+
+
+class MockAnthropic:
+    """Implements the two calls the service makes: messages.create and beta.messages.stream."""
+
+    def __init__(self, purpose: str, root: Path = FIXTURES) -> None:
+        self.purpose = purpose
+        self.recordings = load(purpose, root)
+        self.calls: list[dict[str, Any]] = []
+        self.messages = SimpleNamespace(create=self._create)
+        beta_messages = SimpleNamespace(stream=self._stream, create=self._create)
+        self.beta = SimpleNamespace(messages=beta_messages)
+
+    def answer(self, request: dict[str, Any]) -> SimpleNamespace:
+        self.calls.append(request)
+        text = last_user_text(request.get("messages", []))
+        for r in self.recordings:
+            if r.match is None or r.match in text:
+                return message(r)
+        raise PermanentError(
+            f"LLM_MODE=mock has no recorded {self.purpose} answer for this request "
+            f"(add one under fixtures/llm/{self.purpose}/)"
+        )
+
+    async def _create(self, **request: Any) -> SimpleNamespace:
+        return self.answer(request)
+
+    def _stream(self, **request: Any) -> _Stream:
+        return _Stream(self.answer(request))
+
+
+def client_for(settings: Any, purpose: str) -> Any:
+    """The client every LLM feature should use: the mock unless LLM_MODE=live and a key is set."""
+    if settings.llm_mode == "live":
+        if not settings.anthropic_api_key:
+            raise PermanentError("LLM_MODE=live needs ANTHROPIC_API_KEY")
+        import anthropic
+
+        return anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key, max_retries=2)
+    return MockAnthropic(purpose)

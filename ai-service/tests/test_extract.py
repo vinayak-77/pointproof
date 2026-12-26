@@ -1,6 +1,7 @@
 import hashlib
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import anthropic
 import httpx2
@@ -42,7 +43,7 @@ def job() -> dict:
 
 
 class Setup:
-    def __init__(self, fake_core, spent_micros: int = 0, client: FakeAnthropic | None = None):
+    def __init__(self, fake_core, spent_micros: int = 0, client: Any = None, mocked: bool = False):
         def route(method, path, body):
             if path == "/internal/llm-calls/total":
                 return 200, {"purpose": "extract", "cost_usd_micros": spent_micros, "calls": 0}
@@ -55,7 +56,9 @@ class Setup:
         self.store.objects[f"raw/{SHA}"] = (HTML, "text/html")
         self.client = client or FakeAnthropic()
         extractor = ClaudeExtractor(self.client, MODELS.extract)
-        self.handler = ExtractHandler(self.core.client, self.store, extractor, MODELS, Decimal("5"))
+        self.handler = ExtractHandler(
+            self.core.client, self.store, extractor, MODELS, Decimal("5"), mocked=mocked
+        )
 
     def calls(self, path: str) -> list:
         return [body for _, p, body in self.core.calls if p == path]
