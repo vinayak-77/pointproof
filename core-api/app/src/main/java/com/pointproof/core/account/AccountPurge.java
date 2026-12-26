@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.pointproof.core.support.Json;
 
 /**
- * Hard-deletes accounts soft-deleted more than {@code deletionGraceDays} ago (F3-S4): notifications, spends, wallet cards, refresh tokens,
+ * Hard-deletes accounts soft-deleted more than {@code deletionGraceDays} ago (F3-S4): notifications, points lots, spends, wallet cards, refresh tokens,
  * sign-in codes and the account row, then writes one {@code account_deletion_log} row per account (no email).
  * Later features add their tables here (statements in F7 also remove their stored objects).
  */
@@ -48,6 +48,7 @@ public class AccountPurge {
         for (Due user : due) {
             Map<String, Integer> rows = new LinkedHashMap<>();
             rows.put("notification", delete("DELETE FROM notification WHERE user_id = :id", user.id()));
+            rows.put("points_lot", delete("DELETE FROM points_lot WHERE user_id = :id", user.id()));
             rows.put("spend", delete("DELETE FROM spend WHERE user_id = :id", user.id()));
             rows.put("wallet_card", delete("DELETE FROM wallet_card WHERE user_id = :id", user.id()));
             rows.put("refresh_token", delete("DELETE FROM refresh_token WHERE user_id = :id", user.id()));

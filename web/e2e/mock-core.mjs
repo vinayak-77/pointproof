@@ -112,9 +112,11 @@ let refreshCount = 0;
 let nextId = 1;
 let spends = []; // {id, userId, wallet_card_id, ...}
 let inbox = []; // {id, userId, type, title, body, link, created_at, read_at}
+let lots = []; // {id, userId, wallet_card_id, points, expires_on} (F10)
 
 function resetAccounts() {
   spends = [];
+  lots = [];
   inbox = [];
   users = new Map(); codes = new Map(); refreshTokens = new Map(); wallets = new Map();
   accessTtl = 900; refreshCount = 0; nextId = 1;
@@ -237,6 +239,41 @@ async function meApi(req, res, path) {
     const item = { id: nextId++, userId: user.id, ...body, spent_on: "2026-12-17", created_at: now };
     spends.push(item);
     return send(res, 201, item);
+  }
+  // F10: points lots. Stands in for core, which values points with the engine; here two fixed rates for Gold.
+  const lotView = (l) => {
+    const w = wallet.find((x) => x.id === l.wallet_card_id);
+    const days = Math.round((Date.parse(l.expires_on) - Date.parse(now.slice(0, 10))) / 864e5);
+    const gold = w?.card.slug === "demo-bank-gold";
+    const values = days < 0 || !gold ? [] : [
+      { redemption_key: "flights", type: "partner_portal", rupees: l.points * 0.5, max_points_per_month: null, preferred: false },
+      { redemption_key: "cash", type: "statement_credit", rupees: l.points * 0.2, max_points_per_month: null, preferred: w.preferred_redemption === "statement_credit" },
+    ];
+    const unvalued = days < 0 ? "These points have expired." : gold ? null : "This card's rules are not verified yet, so PointProof cannot value these points.";
+    return { id: l.id, wallet_card_id: l.wallet_card_id, card: { slug: w.card.slug, name: w.card.name }, points: l.points,
+      expires_on: l.expires_on, days_left: days, expired: days < 0, values, unvalued };
+  };
+  const myLots = () => lots.filter((l) => l.userId === user.id && wallet.some((w) => w.id === l.wallet_card_id));
+  if (path === "/api/v1/me/points" && req.method === "GET") {
+    return send(res, 200, myLots().sort((a, b) => a.expires_on.localeCompare(b.expires_on) || a.id - b.id).map(lotView));
+  }
+  if (path === "/api/v1/me/points" && req.method === "POST") {
+    const body = await readBody(req);
+    if (!wallet.some((w) => w.id === body.wallet_card_id)) return send(res, 404, { error: "wallet card not found", details: [] });
+    const problems = [];
+    if (!Number.isInteger(body.points) || body.points <= 0) problems.push("points: a whole number from 1 to 10,00,00,000");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(body.expires_on ?? "") || body.expires_on < now.slice(0, 10)) problems.push(`expires_on: from ${now.slice(0, 10)} to 2036-12-15`);
+    if (problems.length) return send(res, 400, { error: "these points are not valid", details: problems });
+    const lot = { id: nextId++, userId: user.id, wallet_card_id: body.wallet_card_id, points: body.points, expires_on: body.expires_on };
+    lots.push(lot);
+    return send(res, 201, lotView(lot));
+  }
+  const pm = path.match(/^\/api\/v1\/me\/points\/(\d+)$/);
+  if (pm && req.method === "DELETE") {
+    const at = lots.findIndex((l) => l.id === Number(pm[1]) && l.userId === user.id);
+    if (at < 0) return send(res, 404, { error: "points not found", details: [] });
+    lots.splice(at, 1);
+    return send(res, 204);
   }
   const m = path.match(/^\/api\/v1\/me\/wallet\/(\d+)$/);
   if (m) {
@@ -366,7 +403,7 @@ createServer(async (req, res) => {
     if (!user) return send(res, 404, {});
     const count = Number(url.searchParams.get("count") ?? 3);
     const samples = [
-      { type: "EXPIRY", title: "1,200 points expire on 31 Jan", body: "Demo Bank Gold: 1,200 points earned in January 2025 expire on 31 Jan 2027. Redeem them as statement credit before then.", link: "/wallet" },
+      { type: "EXPIRY", title: "Demo Bank Gold: 12,000 points expire in 45 days", body: "12,000 points on Demo Bank Gold expire on 29 Jan 2027. Redeemed now they are worth \u20b96,000.00 on the partner portal, or \u20b92,400.00 as statement credit.", link: "/wallet" },
       { type: "DEVALUATION", title: "Demo Bank Gold: dining rate changes on 1 Feb", body: "Dining drops from 10x to 5x from 1 Feb 2027. On your recorded spends this costs you about \u20b9480 a year.", link: "/cards/demo-bank-gold" },
       { type: "MILESTONE", title: "Demo Bank Gold: milestone reached", body: "Your recorded spends on Demo Bank Gold reached \u20b91,50,000 this quarter. The card's terms give Demo Travel voucher worth \u20b91,500.", link: "/cards/demo-bank-gold" },
     ];
