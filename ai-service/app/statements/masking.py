@@ -21,7 +21,7 @@ _UPI = re.compile(r"\b[A-Za-z0-9._-]{2,}@[A-Za-z]{2,}\b")
 _CARD = re.compile(
     r"(?<![\w])(?:[0-9Xx*]{4}[ -]?){2,3}[0-9Xx*]{1,4}(?:[ -]?[0-9Xx*]{1,3})?(?![\w])"
 )
-_PHONE = re.compile(r"(?<!\d)(?:\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5}(?!\d)")
+_PHONE = re.compile(r"(?<!\d)(?:\+?91[ -]?)?[6-9](?:[ -]?\d){9}(?!\d)")
 _PIN = re.compile(r"\b[1-9]\d{5}\b")
 
 
@@ -30,7 +30,7 @@ def mask(text: str, names: list[str] | None = None, address_lines: list[str] | N
     for line in sorted(
         {a.strip() for a in address_lines or [] if a.strip()}, key=len, reverse=True
     ):
-        out = out.replace(line, ADDRESS)
+        out = re.sub(re.escape(line), ADDRESS, out, flags=re.IGNORECASE)
     out = _EMAIL.sub(EMAIL, out)
     out = _UPI.sub(UPI, out)
     out = _CARD.sub(lambda m: CARD if _looks_like_card(m.group(0)) else m.group(0), out)

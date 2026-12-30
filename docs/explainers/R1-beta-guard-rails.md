@@ -81,3 +81,9 @@ characters, apply the per-subject and global daily limits, insert. `GET /admin/f
 3. Why sum `llm_call` instead of keeping a Redis counter? (One source of truth that survives restarts.)
 4. What happens to a running statement parse when the cap is hit? (It raises `PermanentError`, the user sees "not
    supported yet", and nothing is spent.)
+
+## Local revision
+
+A second gate now blocks hosted clients and paid extraction evaluations by default. Leave ALLOW_PAID_MODELS=false and use mock or local inference.
+
+See the [decisions](../decisions/F3-local-quality.md) and [verification notes](../challenges/F3-local-quality.md).

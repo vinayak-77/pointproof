@@ -33,6 +33,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -154,20 +156,22 @@ public class RecommendService {
                 FROM wallet_card w JOIN card c ON c.id = w.card_id WHERE w.user_id = :u ORDER BY w.created_at, w.id""")
                 .param("u", userId).query(WalletRow.class).list();
 
+        var publishedByCard = ruleSets.findPublishedForCards(wallet.stream().map(WalletRow::cardId).distinct().toList())
+                .stream().collect(Collectors.toMap(RuleSetRow::cardId, Function.identity()));
         List<CardOption> options = new ArrayList<>();
         List<Unverified> unverified = new ArrayList<>();
         for (WalletRow w : wallet) {
             CardRef ref = new CardRef(w.slug(), w.name(), w.issuer());
-            var published = ruleSets.findPublished(w.cardId());
-            if (published.isEmpty()) {
+            RuleSetRow published = publishedByCard.get(w.cardId());
+            if (published == null) {
                 unverified.add(new Unverified(w.id(), ref, w.nickname(),
                         "Its reward rules are not verified yet, so PointProof shows no figure for it."));
                 continue;
             }
             try {
-                options.add(evaluate(w, ref, published.get(), purchase));
+                options.add(evaluate(w, ref, published, purchase));
             } catch (InvalidRuleSetException | ArithmeticException | IllegalArgumentException e) {
-                log.warn("rule set {} could not be evaluated: {}", published.get().id(), e.getMessage());
+                log.warn("rule set {} could not be evaluated: {}", published.id(), e.getMessage());
                 unverified.add(new Unverified(w.id(), ref, w.nickname(),
                         "Its rules could not be read, so PointProof shows no figure for it."));
             }

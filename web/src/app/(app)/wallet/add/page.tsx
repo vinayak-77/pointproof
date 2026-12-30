@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { CoreErrorNotice } from "@/components/CoreErrorNotice";
-import { Empty, Loading, input } from "@/components/ui";
+import { PageIntro, ProductIcon } from "@/components/product";
+import { Empty, Loading, button, input } from "@/components/ui";
 import { publicCore } from "@/lib/public";
 import { userCore } from "@/lib/session";
 import type { CatalogCard, WalletCard } from "@/lib/types";
@@ -41,16 +43,16 @@ async function Add({ searchParams }: { searchParams: Search }) {
   const inWallet = new Set(held.map((h) => h.card.slug));
   return (
     <>
-      <section className="py-10">
-        <h1 className="font-serif text-xl text-ink">Add a card</h1>
-        <p className="mt-2 text-sm text-ink-2">Search by bank or card name.</p>
-      </section>
-      <form role="search" action="/wallet/add" className="flex gap-2 border-b border-rule pb-6">
+      <Link href="/wallet" className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm text-ink-2 hover:underline">
+        <ProductIcon name="back" className="size-4" /> Back to wallet
+      </Link>
+      <PageIntro title="Add a card" description="Search by bank or card name to find the cards you hold." />
+      <form role="search" action="/wallet/add" className="mt-6 flex gap-2 border-b border-rule pb-4">
         <label htmlFor="q" className="sr-only">
           Search cards by bank or name
         </label>
         <input id="q" name="q" type="search" defaultValue={q} placeholder="Bank or card name" className={input} />
-        <button type="submit" className="inline-flex min-h-11 items-center rounded-control border border-rule bg-surface px-4 text-sm font-medium text-ink hover:border-ink-3">
+        <button type="submit" className={button.primary}>
           Search
         </button>
       </form>

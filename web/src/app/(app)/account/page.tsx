@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { CoreErrorNotice } from "@/components/CoreErrorNotice";
+import { PageIntro } from "@/components/product";
 import { Loading, SectionTitle, button } from "@/components/ui";
 import { formatDate } from "@/lib/format";
 import { userCore } from "@/lib/session";
@@ -34,9 +35,10 @@ async function Account() {
   }
   return (
     <>
-      <section className="py-10">
-        <h1 className="font-serif text-xl text-ink">Account</h1>
-        <p className="mt-2 text-base text-ink">{me.email}</p>
+      <PageIntro title="Account" description="Manage your sign-in and saved data." />
+      <section aria-labelledby="account-details" className="my-6 rounded-sheet border border-rule bg-surface p-4 sm:p-6">
+        <h2 id="account-details" className="font-serif text-lg font-medium">Sign-in details</h2>
+        <p className="mt-2 text-base text-ink [overflow-wrap:anywhere]">{me.email}</p>
         <p className="text-sm text-ink-3">Member since {formatDate(me.created_at)}</p>
         <form action={signOut} className="mt-6">
           <button type="submit" className={button.secondary}>

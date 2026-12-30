@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 
+import { ProductIcon } from "@/components/product";
 import { button, input, label } from "@/components/ui";
 import type { CardTargets, PointsLot, WalletCard } from "@/lib/types";
 import { monthName, settingsLine, words } from "@/lib/wallet";
@@ -52,30 +53,38 @@ export function WalletItem({
   }
 
   return (
-    <li className="grid gap-4 border-b border-rule pb-8 sm:grid-cols-[16rem_1fr] sm:gap-8">
+    <li className="grid gap-4 border-b border-rule py-6 sm:grid-cols-[minmax(11rem,0.7fr)_minmax(0,1fr)] sm:gap-6">
       <Link
         href={`/cards/${card.card.slug}`}
-        className="flex aspect-[85.6/54] w-full max-w-64 flex-col justify-between rounded-sheet border border-rule bg-surface p-4 hover:border-ink-3"
+        className="group flex aspect-[85.6/54] w-full max-w-72 flex-col justify-between self-start rounded-sheet border border-rule bg-surface p-4 hover:border-ink-3"
       >
-        <span className="text-sm tracking-wider text-ink-3 [font-variant-caps:all-small-caps]">{card.card.issuer}</span>
-        <span>
-          <span className="block text-base text-ink">{card.card.name}</span>
-          {card.nickname ? <span className="block text-sm text-ink-3">{card.nickname}</span> : null}
+        <span className="flex items-center justify-between gap-2 border-b border-rule pb-2 text-sm text-ink-2">
+          {card.card.issuer} <ProductIcon name="cards" className="size-4" />
+        </span>
+        <span className="mt-2">
+          <span className="block text-lg font-medium leading-tight text-ink [overflow-wrap:anywhere]">{card.card.name}</span>
+          {card.nickname ? <span className="mt-1 block text-sm text-ink-3 [overflow-wrap:anywhere]">{card.nickname}</span> : null}
+        </span>
+        <span className="mt-3 flex items-center gap-2 text-sm text-ink-2 group-hover:underline group-hover:underline-offset-4">
+          View bank terms <ProductIcon name="arrow" className="size-4" />
         </span>
       </Link>
 
       <div>
-        <p className="text-sm text-ink-2">{settingsLine(card).join(". ")}.</p>
+        <p className="font-medium text-ink">Card settings</p>
+        <p className="mt-1 text-sm text-ink-2">{settingsLine(card).join(". ")}.</p>
         {card.card.published_version === null ? (
           <p className="mt-1 text-sm text-caution">This card&rsquo;s rules are not verified yet.</p>
         ) : null}
 
         {!editing ? (
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className={button.secondary} onClick={() => setEditing(true)}>
               Edit details
             </button>
-            <button type="button" className={button.quiet} disabled={pending} onClick={remove}>
+            <button type="button" className={button.quiet} disabled={pending} onClick={() => {
+              if (window.confirm(`Remove ${card.card.name} from your wallet?`)) remove();
+            }}>
               Remove
             </button>
           </div>
@@ -102,7 +111,7 @@ export function WalletItem({
                 className={input}
               />
             </div>
-            <fieldset className="grid grid-cols-2 gap-3">
+            <fieldset className="grid min-w-0 grid-cols-2 gap-3">
               <legend className={`${label} mb-1`}>Card anniversary</legend>
               <select name="anniversary_month" aria-label="Anniversary month" defaultValue={card.anniversary_month ?? ""} className={input}>
                 <option value="">Month</option>

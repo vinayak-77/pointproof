@@ -126,3 +126,9 @@ Wallet: Demo Bank Gold (used) and Demo Cashback. Statement: Starbucks ₹1,500 (
 3. What stops a model fallback from making up transactions in development? (Mock mode answers only from match-specific recordings, with no default.)
 4. Why replay statement spends through the engine instead of multiplying amounts by a rate? (Caps, milestones and cycle-total rules like Demo Cashback's only show up in a replay.)
 5. What happens if core-api is down when the worker finishes parsing? (A retryable error: the file is kept, core-api retries the job, and posting parsed rows again is idempotent.)
+
+## Local revision
+
+Statement masking also covers grouped phone numbers and address case differences. Local model responses are validated before use.
+
+See the [decisions](../decisions/F3-local-quality.md) and [verification notes](../challenges/F3-local-quality.md).

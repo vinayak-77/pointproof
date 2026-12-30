@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     llm_change_budget_usd: Decimal = Decimal("1")
     # R1: stop for ALL model calls in a UTC month (live mode only), on top of the caps above.
     llm_monthly_cap_usd: Decimal = Decimal("10")
+    allow_paid_models: bool = False
     anthropic_api_key: str = ""
     # "mock" (default) answers every model call from recorded files and costs nothing (tests);
     # "live" calls the Claude API and needs ANTHROPIC_API_KEY.

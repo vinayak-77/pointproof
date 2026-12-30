@@ -86,3 +86,26 @@ async def test_only_recordings_and_local_models_are_free() -> None:
     assert free_label(MockAnthropic("extract")) == "mock"
     assert free_label(client(FakeOllama())) == "local/m"
     assert free_label(object()) is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "invalid",
+        "[]",
+        "{}",
+        '{"message":{"content":42}}',
+        '{"message":{"content":"ok"},"eval_count":-1}',
+    ],
+)
+async def test_bad_envelopes_are_retryable(body: str) -> None:
+    with pytest.raises(RetryableError):
+        await client(lambda _: httpx2.Response(200, text=body)).messages.create(**REQUEST)
+
+
+async def test_error_does_not_echo_document() -> None:
+    with pytest.raises(PermanentError) as error:
+        await client(lambda _: httpx2.Response(400, text="private fragment")).messages.create(
+            **REQUEST
+        )
+    assert "private fragment" not in str(error.value)

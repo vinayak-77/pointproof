@@ -68,9 +68,23 @@ class LocalClient:
         if response.status_code >= 500:
             raise RetryableError(f"local model answered {response.status_code}")
         if response.status_code >= 400:
-            raise PermanentError(f"local model answered {response.status_code}: {response.text}")
-        data = json.loads(response.text)
-        tokens_in = data.get("prompt_eval_count") or 0
+            # The server may echo document fragments. Never forward its response body.
+            if "prompt is longer" in response.text.lower():
+                raise PermanentError("The prompt is longer than the local model context.")
+            raise PermanentError(f"local model answered {response.status_code}")
+        try:
+            data = json.loads(response.text)
+        except ValueError:
+            raise RetryableError("local model returned invalid JSON") from None
+        if not isinstance(data, dict) or not isinstance(data.get("message"), dict):
+            raise RetryableError("local model returned no message")
+        if not isinstance(data["message"].get("content"), str):
+            raise RetryableError("local model returned no text")
+        for key in ("prompt_eval_count", "eval_count"):
+            count = data.get(key, 0)
+            if type(count) is not int or count < 0:
+                raise RetryableError("local model returned invalid token counts")
+        tokens_in = data.get("prompt_eval_count", 0)
         return SimpleNamespace(
             id="local",
             model=label(self.model),

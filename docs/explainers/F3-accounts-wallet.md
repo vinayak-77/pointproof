@@ -161,3 +161,9 @@ Run: `cd core-api && ./gradlew test` (190 tests), `cd web && npm test && npm run
 4. **How do you stop brute-forcing a 6-digit code?** 5 attempts per code, 5 codes per address per hour, HMAC storage, codes expire in 10 minutes (D5).
 5. **How do you prove one user cannot see another's wallet?** Every query is scoped by the token's user id and `WalletIT` uses two users on every path (D8).
 6. **What happens to data on deletion?** Immediate sign-out and lockout, hard delete after 7 days by a daily job, logged by id and counts only (D6, D9).
+
+## Local revision
+
+The desktop shell now uses a sidebar. Mobile navigation retains text labels. The sign-in transaction serializes requests per email, and V12 permits only one pending row per address.
+
+See the [decisions](../decisions/F3-local-quality.md) and [verification notes](../challenges/F3-local-quality.md).

@@ -30,6 +30,31 @@ test("a wrong code is refused with the attempts left", async ({ page }) => {
   await expect(page.getByRole("alert").filter({ hasText: "code" })).toContainText("That code is not right (4 attempts left).");
 });
 
+test("a formatted code can be pasted without truncating malformed input", async ({ page }) => {
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill("asha@example.com");
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  const field = page.getByLabel("6-digit code");
+  await expect(field).toBeVisible();
+  const { code } = await (await page.request.get(`${MOCK}/__code?email=asha%40example.com`)).json();
+
+  const paste = (value: string) => field.evaluate((element, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, value);
+
+  await paste(`${code}0`);
+  await expect(field).toHaveValue("");
+  await expect(page.getByRole("alert").filter({ hasText: "Paste a 6-digit code." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeDisabled();
+
+  await paste(` ${code.slice(0, 3)}-${code.slice(3)} `);
+  await expect(field).toHaveValue(code);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/wallet$/);
+});
+
 test("an empty wallet asks for cards, and a card can be added and set up", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("heading", { name: "Add the cards you hold" })).toBeVisible();

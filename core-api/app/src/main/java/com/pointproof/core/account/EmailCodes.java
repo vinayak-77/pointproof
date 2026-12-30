@@ -59,6 +59,8 @@ public class EmailCodes {
         limiter.hit("code-email", email, Duration.ofHours(1), properties.codesPerEmailPerHour(),
                 "too many codes for this address, try again in an hour");
         limiter.hit("code-client", client, Duration.ofHours(1), 20, "too many codes from here, try again in an hour");
+        // A row lock cannot protect the first request for a new address.
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:email))").param("email", email).query(Object.class).single();
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         Instant now = clock.instant();
         jdbc.sql("UPDATE email_code SET used_at = :now WHERE email = :e AND used_at IS NULL")

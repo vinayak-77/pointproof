@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { CoreErrorNotice } from "@/components/CoreErrorNotice";
+import { PageIntro } from "@/components/product";
 import { Loading, button } from "@/components/ui";
 import { formatDate } from "@/lib/format";
 import { pageParam, typeWords, unreadWords } from "@/lib/notifications";
@@ -38,17 +39,12 @@ async function Inbox({ searchParams }: { searchParams: Search }) {
   }
 
   return (
-    <section className="pt-10" aria-labelledby="inbox-title">
-      <div className="flex items-end justify-between gap-4 border-b border-rule pb-3">
-        <div>
-          <h1 id="inbox-title" className="font-serif text-xl text-ink">
-            Notifications
-          </h1>
-          <p className="mt-1 text-sm text-ink-3">{data.unread > 0 ? unreadWords(data.unread) : "All read"}</p>
-        </div>
-        {data.unread > 0 ? <MarkAllRead /> : null}
-      </div>
-
+    <>
+      <PageIntro
+        title="Notifications"
+        description={data.unread > 0 ? unreadWords(data.unread) : "All read"}
+        action={data.unread > 0 ? <MarkAllRead /> : null}
+      />
       {data.items.length === 0 && page === 0 ? (
         <p className="max-w-prose py-8 text-sm text-ink-2">
           Nothing yet. PointProof tells you here when a card&rsquo;s rules change, points are about to expire or a
@@ -90,6 +86,6 @@ async function Inbox({ searchParams }: { searchParams: Search }) {
           ) : null}
         </nav>
       ) : null}
-    </section>
+    </>
   );
 }

@@ -167,6 +167,8 @@ def client_for(settings: Any, purpose: str, cap: Any = None) -> Any:
     if settings.llm_mode == "live":
         if not settings.anthropic_api_key:
             raise PermanentError("LLM_MODE=live needs ANTHROPIC_API_KEY")
+        if not getattr(settings, "allow_paid_models", False):
+            raise PermanentError("Paid models disabled. Use LLM_MODE=local or mock.")
         import anthropic
 
         client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key, max_retries=2)

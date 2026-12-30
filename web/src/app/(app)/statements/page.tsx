@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { CoreErrorNotice } from "@/components/CoreErrorNotice";
+import { PageIntro, ProductIcon } from "@/components/product";
 import { Loading, button } from "@/components/ui";
 import { userCore } from "@/lib/session";
 import { periodWords, statusWords } from "@/lib/statements";
@@ -40,14 +41,13 @@ async function Statements() {
 
   return (
     <>
-      <section className="pb-10 pt-10" aria-labelledby="upload-title">
-        <h1 id="upload-title" className="font-serif text-xl text-ink">
-          What did your card really earn?
-        </h1>
+      <PageIntro title="What did your card really earn?" description="Compare the rewards from past purchases with what your other cards could have earned." />
+      <section className="my-6 rounded-sheet border border-rule bg-surface p-4 sm:p-6" aria-labelledby="upload-title">
+        <h2 id="upload-title" className="flex items-center gap-2 font-serif text-lg font-medium">
+          <ProductIcon name="statement" className="size-4" /> Upload a credit card statement
+        </h2>
         <p className="mt-2 max-w-prose text-sm text-ink-2">
-          Upload a credit card statement. PointProof reads each purchase, works out what this card earned and what your
-          best card would have earned. Names, card numbers, phone numbers and addresses are removed before anything is
-          read, and the PDF is deleted once it is read.
+          PointProof masks names, card numbers, phone numbers and addresses before analysing the purchases and deletes the PDF after reading it.
         </p>
         {cards.length === 0 ? (
           <>

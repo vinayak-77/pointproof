@@ -13,6 +13,11 @@ describe("safeNext", () => {
     expect(safeNext("https://evil.example")).toBe("/wallet");
     expect(safeNext("//evil.example")).toBe("/wallet");
     expect(safeNext("/\\evil.example")).toBe("/wallet");
+    expect(safeNext("/wallet\\add")).toBe("/wallet");
+    expect(safeNext("/wallet/add?q=a b")).toBe("/wallet");
+    expect(safeNext("/wallet/add?q=a%20b")).toBe("/wallet/add?q=a%20b");
+    expect(safeNext("/\t/evil.example")).toBe("/wallet");
+    expect(safeNext("/wallet\n")).toBe("/wallet");
     expect(safeNext(null)).toBe("/wallet");
   });
 });

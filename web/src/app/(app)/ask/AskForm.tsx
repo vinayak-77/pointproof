@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import { ProductIcon } from "@/components/product";
 import { Notice, button, input, label } from "@/components/ui";
 import { CATEGORIES, CHANNELS, words } from "@/lib/categories";
 import { formatDate, formatRupeesExact } from "@/lib/format";
@@ -42,96 +43,116 @@ export function AskForm() {
   }
 
   const needsCategory = state.kind === "ready" && state.answer.needs_category;
+  const categorySelect = useRef<HTMLSelectElement>(null);
+
+  useEffect(() => {
+    if (needsCategory && !pending) categorySelect.current?.focus();
+  }, [needsCategory, pending, state]);
 
   return (
-    <>
-      <form onSubmit={submit} className="mt-8 grid gap-4 border-b border-rule pb-8 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <label htmlFor="merchant" className={label}>
-            Shop or website
+    <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+      <section aria-labelledby="purchase-heading" className="rounded-sheet border border-rule bg-surface">
+        <h2 id="purchase-heading" className="flex items-center gap-2 border-b border-rule px-4 py-3 text-base font-medium sm:px-6">
+          <ProductIcon name="compare" className="size-4" />
+          Purchase details
+        </h2>
+        <form onSubmit={submit} className="grid gap-4 p-4 sm:p-6">
+          <div>
+            <label htmlFor="merchant" className={label}>Shop or website</label>
+            <input id="merchant" name="merchant" className={`${input} mt-1`} placeholder="e.g. Swiggy" autoComplete="off" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="min-w-0">
+              <label htmlFor="amount" className={label}>Amount in rupees</label>
+              <input id="amount" name="amount" inputMode="decimal" required className={`${input} mt-1 tabular-nums`} placeholder="e.g. 1500" />
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="channel" className={label}>Payment method</label>
+              <select id="channel" name="channel" defaultValue="offline" className={`${input} mt-1`}>
+                {CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_WORDS[c]}</option>)}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="category" className={label}>
+              {needsCategory ? "Category (needed for this shop)" : "Category, if PointProof gets it wrong"}
+            </label>
+            <select
+              ref={categorySelect}
+              id="category"
+              name="category"
+              defaultValue=""
+              aria-describedby={needsCategory ? "category-hint" : undefined}
+              className={`${input} mt-1`}
+            >
+              <option value="">Use the shop to find a category</option>
+              {CATEGORIES.map((c) => <option key={c} value={c}>{words(c)}</option>)}
+            </select>
+            {needsCategory ? (
+              <p id="category-hint" role="status" className="mt-2 text-sm text-caution">
+                PointProof does not know this shop yet. Choose a category and compare again.
+              </p>
+            ) : null}
+          </div>
+          <label className="-my-1 flex min-h-11 items-center gap-3 text-sm text-ink-2">
+            <input type="checkbox" name="international" className="size-5 accent-accent" />
+            Paid in a foreign currency
           </label>
-          <input id="merchant" name="merchant" className={`${input} mt-1`} placeholder="Swiggy, Starbucks, Amazon" autoComplete="off" />
-        </div>
-        <div>
-          <label htmlFor="amount" className={label}>
-            Amount in rupees
-          </label>
-          <input id="amount" name="amount" inputMode="decimal" required className={`${input} mt-1 tabular-nums`} placeholder="1500" />
-        </div>
-        <div>
-          <label htmlFor="channel" className={label}>
-            Paid how
-          </label>
-          <select id="channel" name="channel" defaultValue="offline" className={`${input} mt-1`}>
-            {CHANNELS.map((c) => (
-              <option key={c} value={c}>
-                {CHANNEL_WORDS[c]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="category" className={label}>
-            {needsCategory ? "Category (needed for this shop)" : "Category, if PointProof gets it wrong"}
-          </label>
-          <select id="category" name="category" defaultValue="" className={`${input} mt-1`} autoFocus={needsCategory}>
-            <option value="">Work it out from the shop</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {words(c)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <label className="flex min-h-11 items-center gap-3 self-end text-sm text-ink-2">
-          <input type="checkbox" name="international" className="size-5 accent-accent" />
-          Paid in a foreign currency
-        </label>
-        <div className="sm:col-span-2">
-          <button type="submit" className={button.primary} disabled={pending}>
+          <button type="submit" className={`${button.primary} gap-2`} disabled={pending}>
             {pending ? "Comparing your cards…" : "Compare my cards"}
+            {!pending ? <ProductIcon name="arrow" className="size-4" /> : null}
           </button>
-        </div>
-      </form>
+        </form>
+      </section>
 
-      <div aria-live="polite">
-        {state.kind === "error" ? (
-          <div className="pt-6">
+      <div aria-live="polite" aria-busy={pending} className="min-w-0">
+        {pending ? <p role="status" className="border-t border-rule py-4 text-sm text-ink-2">Comparing your cards…</p> : null}
+        {!pending && state.kind === "idle" ? (
+          <div className="border-t border-rule py-4 lg:pt-6">
+            <h2 className="flex items-center gap-2 font-serif text-lg">
+              <ProductIcon name="quote" className="size-4 text-ink-2" />
+              How to read the result
+            </h2>
+            <p className="mt-2 max-w-prose text-sm text-ink-2">
+              Cards are ranked by estimated reward in rupees. Select an amount to see the bank&rsquo;s terms and any limits that apply.
+            </p>
+          </div>
+        ) : null}
+        {!pending && state.kind === "error" ? (
+          <div className="pt-2">
             <Notice tone="loss" title={state.error}>
               {state.details.length ? <ul>{state.details.map((d) => <li key={d}>{d}</li>)}</ul> : null}
             </Notice>
           </div>
         ) : null}
-        {state.kind === "ready" ? <Answer key={JSON.stringify(state.purchase)} purchase={state.purchase} answer={state.answer} /> : null}
+        {state.kind === "ready" && !needsCategory && (
+          <div hidden={pending}>
+            <Answer key={JSON.stringify(state.purchase)} purchase={state.purchase} answer={state.answer} pending={pending} />
+          </div>
+        )}
       </div>
-    </>
+    </div>
   );
 }
 
-function Answer({ purchase, answer }: { purchase: Purchase; answer: Recommendation }) {
+function Answer({ purchase, answer, pending }: { purchase: Purchase; answer: Recommendation; pending: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [proof, setProof] = useState<CardOption | null>(null);
-  const top = useRef<HTMLDivElement>(null);
+  const result = useRef<HTMLElement>(null);
 
-  // On a phone the answer sits below the form: bring it into view (instantly when motion is reduced).
   useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    top.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  }, []);
+    if (pending) return;
+    const frame = window.requestAnimationFrame(() => {
+      result.current?.focus({ preventScroll: true });
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      result.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [answer, pending]);
 
   function show(o: CardOption) {
     setProof(o);
     dialog.current?.showModal();
-  }
-
-  if (answer.needs_category) {
-    return (
-      <div ref={top} className="pt-6">
-        <Notice tone="caution" title="PointProof does not know this shop yet">
-          Pick its category above and compare again. We never guess a category without telling you.
-        </Notice>
-      </div>
-    );
   }
 
   const [best, ...rest] = answer.cards;
@@ -146,25 +167,22 @@ function Answer({ purchase, answer }: { purchase: Purchase; answer: Recommendati
 
   return (
     <>
-      <section ref={top} aria-labelledby="best" className="scroll-mt-4 py-8">
+      <section ref={result} tabIndex={-1} aria-labelledby="best" className={`scroll-mt-4 scroll-mb-[calc(4rem+env(safe-area-inset-bottom))] rounded-sheet border border-rule p-4 sm:p-6 md:scroll-mb-4 ${best ? "bg-accent-soft" : "bg-surface"}`}>
         <p className="text-sm text-ink-3">
           {formatRupeesExact(answer.amount)} · {context}
         </p>
         {best ? (
           <>
-            <h2 id="best" className="mt-4 font-serif text-lg text-ink">
+            <h2 id="best" className="mt-3 font-serif text-xl font-medium tracking-tight text-ink">
               Use {best.card.name}
             </h2>
-            <button
-              type="button"
-              onClick={() => show(best)}
-              aria-haspopup="dialog"
-              className="mt-1 block text-left text-2xl font-medium tracking-tight text-ink tabular-nums underline decoration-ink-3 decoration-dotted decoration-1 underline-offset-8 hover:decoration-ink sm:text-3xl"
-            >
-              {formatRupeesExact(best.value)}
-              <span className="sr-only">, show how this was worked out</span>
-            </button>
-            <p className="mt-2 text-sm text-ink-3 tabular-nums">{earnedLine(best)}</p>
+            <p className="mt-4 text-sm text-ink-2">Estimated reward</p>
+            <ProofFigure option={best} onOpen={() => show(best)} hero />
+            <p className="mt-2 text-sm text-ink-2 tabular-nums">{earnedLine(best)}</p>
+            <p className="mt-2 flex items-center gap-2 text-xs text-ink-2">
+              <ProductIcon name="quote" className="size-4" /> Select the amount to see the proof
+            </p>
+            <StaleTerms option={best} date={answer.date} />
             <p className="mt-4 max-w-prose text-base text-ink-2">{answer.reason}</p>
             {answer.category_source !== "you" ? (
               <p className="mt-1 text-sm text-ink-3">
@@ -186,7 +204,7 @@ function Answer({ purchase, answer }: { purchase: Purchase; answer: Recommendati
       </section>
 
       {rest.length > 0 || answer.unverified.length > 0 ? (
-        <section aria-labelledby="others">
+        <section aria-labelledby="others" className="mt-6">
           <h2 id="others" className="border-b border-rule pb-2 font-serif text-lg text-ink">
             Your other cards
           </h2>
@@ -196,18 +214,11 @@ function Answer({ purchase, answer }: { purchase: Purchase; answer: Recommendati
                 <div>
                   <p className="text-base text-ink">{o.card.name}</p>
                   <p className="text-sm text-ink-3 tabular-nums">{earnedLine(o)}</p>
+                  <StaleTerms option={o} date={answer.date} />
                   {o.caps_hit.length > 0 ? <p className="text-sm text-caution">Reward limit reached for this purchase</p> : null}
                 </div>
                 <div className="text-right">
-                  <button
-                    type="button"
-                    onClick={() => show(o)}
-                    aria-haspopup="dialog"
-                    className="min-h-11 text-base text-ink tabular-nums underline decoration-ink-3 decoration-dotted decoration-1 underline-offset-4 hover:decoration-ink"
-                  >
-                    {formatRupeesExact(o.value)}
-                    <span className="sr-only">, show how {o.card.name} was worked out</span>
-                  </button>
+                  <ProofFigure option={o} onOpen={() => show(o)} />
                   <p className="text-sm text-ink-3 tabular-nums">{lessLine(o)}</p>
                 </div>
               </li>
@@ -235,6 +246,25 @@ function Answer({ purchase, answer }: { purchase: Purchase; answer: Recommendati
       </dialog>
     </>
   );
+}
+
+function ProofFigure({ option, onOpen, hero = false }: { option: CardOption; onOpen: () => void; hero?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      className={`min-h-11 text-ink tabular-nums underline decoration-ink-3 decoration-dotted decoration-1 hover:decoration-ink ${hero ? "block text-left text-2xl font-medium tracking-tight underline-offset-8 sm:text-3xl" : "text-base underline-offset-4"}`}
+    >
+      {formatRupeesExact(option.value)}
+      <span className="sr-only">, {hero ? "show how this was worked out" : `show how ${option.card.name} was worked out`}</span>
+    </button>
+  );
+}
+
+function StaleTerms({ option, date }: { option: CardOption; date: string }) {
+  const hasOlderSource = option.sources.some((source) => Date.parse(date) - Date.parse(source.fetched_at) > 30 * 86_400_000);
+  return hasOlderSource ? <p className="mt-1 text-sm text-caution">Some source terms were read more than 30 days ago.</p> : null;
 }
 
 /** How one card's figure was worked out: the engine's steps, the bank's sentences, and the assumptions made. */

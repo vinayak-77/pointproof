@@ -151,3 +151,8 @@ Built feature by feature, end to end; everything ships together at the public la
 | 7 to 9 | Chat assistant; statement upload and missed rewards; notifications tab |
 | 10 to 12 | Devaluation radar and change history (25 cards); expiry reminders; milestone tracker; new card advisor and renewal verdict (30 cards) |
 | 13 | Beta fixes, privacy review, public launch (mid-March 2027) |
+
+## Local verification without paid models
+
+Run `./scripts/check-local.sh fast` for the engine, AI and web checks. Run `./scripts/check-local.sh full` with Docker running to include backend integration tests. Both use mock inference and override provider credentials for the check process only. Prepare Java 21, Node, npm and uv first. Install web dependencies with `npm ci` in web, run `uv sync --locked` in ai-service and populate the Gradle cache before running offline checks. Docker may download missing test images.
+Keep `ALLOW_PAID_MODELS=false`. Use `LLM_MODE=mock` for fixtures or `LLM_MODE=local` for local Ollama.

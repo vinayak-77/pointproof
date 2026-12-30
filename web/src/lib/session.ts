@@ -80,6 +80,6 @@ export function authCore<T>(path: string, body: unknown, clientIp?: string | nul
 
 /** A local path to return to after sign-in; anything else (another site, a protocol-relative URL) becomes /wallet. */
 export function safeNext(next: string | null | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/wallet";
+  if (!next || !next.startsWith("/") || next.startsWith("//") || /[\s\\]/.test(next)) return "/wallet";
   return next;
 }

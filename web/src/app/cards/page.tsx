@@ -3,8 +3,9 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { PageIntro, ProductIcon } from "@/components/product";
 import { SiteFrame } from "@/components/site";
-import { Empty, Loading, Notice, input } from "@/components/ui";
+import { Empty, Loading, Notice, button, input } from "@/components/ui";
 import { CoreError } from "@/lib/core";
 import { formatDate, formatNumber } from "@/lib/format";
 import { publicCore } from "@/lib/public";
@@ -48,28 +49,21 @@ async function Catalogue({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <section className="py-10" aria-labelledby="hero">
-        <h1 id="hero" className="font-serif text-xl text-ink">
-          Card rules, in the bank&rsquo;s own words
-        </h1>
-        <p className="mt-6 text-2xl font-medium tracking-tight text-ink tabular-nums sm:text-3xl">
-          {formatNumber(verified)}
-        </p>
-        <p className="text-sm text-ink-2">
-          {verified === 1 ? "card has" : "cards have"} verified rules{q ? ` matching \u201c${q}\u201d` : ""}, out of{" "}
-          {formatNumber(cards.length)} listed.
-        </p>
-      </section>
-
-      <form role="search" action="/cards" className="flex gap-2 border-b border-rule pb-6">
-        <label htmlFor="q" className="sr-only">
-          Search cards by bank or name
-        </label>
-        <input id="q" name="q" type="search" defaultValue={q} placeholder="Bank or card name" className={input} />
-        <button type="submit" className="inline-flex min-h-11 items-center rounded-control border border-rule bg-surface px-4 text-sm font-medium text-ink hover:border-ink-3">
-          Search
-        </button>
+      <div className="pt-8">
+        <PageIntro title="Card catalogue" description="Find an Indian credit card and read the reward rules in the bank’s own words." />
+      </div>
+      <form role="search" action="/cards" className="mt-6 flex gap-2">
+        <label htmlFor="q" className="sr-only">Search cards by bank or name</label>
+        <input id="q" name="q" type="search" defaultValue={q} placeholder="Bank or card name" className={`${input} min-w-0`} />
+        <button type="submit" className={button.primary}>Search</button>
       </form>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3">
+        <p className="text-sm text-ink-2">
+          <strong className="text-lg font-medium text-ink tabular-nums">{formatNumber(verified)}</strong>
+          {" of "}{formatNumber(cards.length)} {cards.length === 1 ? "card" : "cards"} with verified rules{q ? ` matching “${q}”` : ""}.
+        </p>
+        {q ? <Link href="/cards" className={button.quiet}>Clear search</Link> : null}
+      </div>
 
       {cards.length === 0 ? (
         <Empty>{q ? `No card matches \u201c${q}\u201d. Try the bank's name alone.` : "No cards are listed yet."}</Empty>
@@ -77,21 +71,23 @@ async function Catalogue({ searchParams }: { searchParams: Search }) {
         <ul aria-label="Cards">
           {cards.map((c) => (
             <li key={c.slug} className="border-b border-rule">
-              <Link href={`/cards/${c.slug}`} className="flex min-h-14 items-center justify-between gap-4 py-3 hover:bg-surface">
-                <span>
-                  <span className="block text-sm tracking-wider text-ink-3 [font-variant-caps:all-small-caps]">{c.issuer}</span>
-                  <span className="block text-base text-ink">{c.name}</span>
+              <Link href={`/cards/${c.slug}`} className="group flex min-h-14 items-center gap-3 py-3 hover:bg-surface">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs text-ink-3">{c.issuer}</span>
+                  <span className="block text-base font-medium text-ink group-hover:underline group-hover:underline-offset-4">{c.name}</span>
                 </span>
-                <span className="text-right text-sm">
+                <span className="max-w-[10rem] text-right text-sm">
                   {c.published_version !== null && c.published_at ? (
                     <>
                       <span className="block text-ink-2">Verified</span>
-                      <span className="block text-xs text-ink-3">version {c.published_version}, {formatDate(c.published_at)}</span>
+                      <span className="block text-xs text-ink-3">Version {c.published_version}, {formatDate(c.published_at)}</span>
+                      {c.last_checked_at ? <span className="block text-xs text-ink-3">Checked {formatDate(c.last_checked_at)}</span> : null}
                     </>
                   ) : (
                     <span className="text-caution">Not yet verified</span>
                   )}
                 </span>
+                <ProductIcon name="arrow" className="size-4 text-ink-3" />
               </Link>
             </li>
           ))}

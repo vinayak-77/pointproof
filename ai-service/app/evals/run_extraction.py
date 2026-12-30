@@ -125,6 +125,9 @@ async def main_async(args: argparse.Namespace) -> int:
     if not args.spend:
         print("dry run: add --spend to call Claude")
         return 0
+    if not settings.allow_paid_models:
+        print("Paid models disabled. Run without --spend for a dry run.", file=sys.stderr)
+        return 2
     if not settings.anthropic_api_key:
         print("ANTHROPIC_API_KEY is not set", file=sys.stderr)
         return 2

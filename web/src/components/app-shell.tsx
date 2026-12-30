@@ -5,86 +5,72 @@ import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { FeedbackLink } from "./FeedbackLink";
+import { Brand, ProductIcon, type ProductIconName } from "./product";
 
-// The signed-in app frame (F3-S2): a top bar on wide screens, a bottom bar on phones (thumb reach at the counter).
-// The current-page marking reads the URL, so it sits in <Suspense>: routes with a dynamic segment
-// (/notifications/[id]) can then be prerendered with the links unmarked, and the marks stream in (F8 challenge C1).
-const NAV: { href: string; label: string; short?: string }[] = [
-  { href: "/wallet", label: "Wallet" },
-  { href: "/ask", label: "Ask" },
-  { href: "/statements", label: "Statements" },
-  { href: "/cards", label: "Cards" },
-  { href: "/notifications", label: "Notifications", short: "Alerts" },
+const NAV: { href: string; label: string; short?: string; icon: ProductIconName }[] = [
+  { href: "/wallet", label: "Wallet", icon: "wallet" },
+  { href: "/ask", label: "Best card", icon: "compare" },
+  { href: "/statements", label: "Statements", icon: "statement" },
+  { href: "/cards", label: "Cards", icon: "cards" },
+  { href: "/notifications", label: "Notifications", short: "Alerts", icon: "alert" },
 ];
-
-type Variant = "top" | "bottom";
 
 export function AppShell({ children, unread }: { children: ReactNode; unread?: ReactNode }) {
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-24 sm:px-8 sm:pb-16">
-      <header className="flex items-center justify-between gap-6 border-b border-rule py-2">
-        <Link href="/wallet" className="inline-flex min-h-11 items-center font-serif text-lg text-ink">
-          PointProof
-        </Link>
-        <nav aria-label="Main" className="hidden gap-5 sm:flex">
-          <Nav variant="top" unread={unread} />
-        </nav>
-        <Link href="/account" className="inline-flex min-h-11 items-center text-sm text-ink-3 hover:text-ink">
+    <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-8 md:pb-8">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-surface focus:p-3">
+        Skip to content
+      </a>
+      <header className="flex min-h-16 items-center justify-between gap-4 border-b border-rule md:min-h-20">
+        <Brand href="/wallet" />
+        <Link href="/account" className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm text-ink-2 hover:bg-surface hover:text-ink">
+          <ProductIcon name="account" className="size-4" />
           Account
         </Link>
       </header>
-      <main>{children}</main>
-      <footer className="mt-12 border-t border-rule py-2 text-xs">
-        <FeedbackLink />
-      </footer>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 border-t border-rule bg-paper sm:hidden">
-        <ul className="mx-auto grid max-w-3xl grid-cols-5">
-          <Nav variant="bottom" unread={unread} />
-        </ul>
-      </nav>
+
+      <div className="md:grid md:grid-cols-[10rem_minmax(0,1fr)] md:gap-8 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-12">
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 border-t border-rule bg-surface pb-[env(safe-area-inset-bottom)] md:static md:self-start md:border-0 md:bg-transparent md:pt-8 md:pb-0">
+          <Suspense fallback={<NavLinks unread={unread} path="" />}>
+            <CurrentNav unread={unread} />
+          </Suspense>
+        </nav>
+        <div className="min-w-0 pt-6 md:border-l md:border-rule md:pt-8 md:pl-8 lg:pl-12">
+          <main id="main-content">{children}</main>
+          <footer className="mt-12 border-t border-rule py-2 text-xs">
+            <FeedbackLink />
+          </footer>
+        </div>
+      </div>
     </div>
   );
 }
 
-function Nav({ variant, unread }: { variant: Variant; unread?: ReactNode }) {
+function CurrentNav({ unread }: { unread?: ReactNode }) {
+  return <NavLinks unread={unread} path={usePathname()} />;
+}
+
+function NavLinks({ unread, path }: { unread?: ReactNode; path: string }) {
   return (
-    <Suspense fallback={<NavLinks variant={variant} unread={unread} path="" />}>
-      <CurrentNav variant={variant} unread={unread} />
-    </Suspense>
+    <ul className="mx-auto grid max-w-3xl grid-cols-5 md:gap-1 md:grid-cols-1">
+      {NAV.map((item) => {
+        const active = path === item.href || path.startsWith(`${item.href}/`);
+        return (
+          <li key={item.href} className="min-w-0">
+            <Link
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-control text-xs md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:text-sm ${active ? "bg-accent-soft font-medium text-ink" : "text-ink-2 hover:bg-surface hover:text-ink"}`}
+            >
+              <ProductIcon name={item.icon} className="size-5 md:size-4" />
+              {item.short ? <><span className="md:hidden">{item.short}</span><span className="hidden md:inline">{item.label}</span></> : item.label}
+              {item.href === "/notifications" && unread ? (
+                <span className="absolute top-1 right-1 text-xs md:static">{unread}</span>
+              ) : null}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
-}
-
-function CurrentNav({ variant, unread }: { variant: Variant; unread?: ReactNode }) {
-  return <NavLinks variant={variant} unread={unread} path={usePathname()} />;
-}
-
-function NavLinks({ variant, unread, path }: { variant: Variant; unread?: ReactNode; path: string }) {
-  const active = (href: string) => path === href || path.startsWith(`${href}/`);
-  if (variant === "top") {
-    return NAV.map((n) => (
-      <Link
-        key={n.href}
-        href={n.href}
-        aria-current={active(n.href) ? "page" : undefined}
-        className={`inline-flex min-h-11 items-center text-sm ${active(n.href) ? "text-ink" : "text-ink-3 hover:text-ink"}`}
-      >
-        {n.label}
-        {n.href === "/notifications" ? unread : null}
-      </Link>
-    ));
-  }
-  return NAV.map((n) => (
-    <li key={n.href}>
-      <Link
-        href={n.href}
-        aria-current={active(n.href) ? "page" : undefined}
-        className={`flex min-h-14 items-center justify-center text-xs ${active(n.href) ? "text-ink" : "text-ink-3"}`}
-      >
-        <span className={active(n.href) ? "border-b border-ink pb-0.5" : "pb-0.5"}>
-          {n.short ?? n.label}
-          {n.href === "/notifications" ? unread : null}
-        </span>
-      </Link>
-    </li>
-  ));
 }

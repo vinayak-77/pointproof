@@ -63,3 +63,8 @@ async def test_extraction_runs_end_to_end_on_the_recorded_answer_at_no_cost(fake
     assert draft["model"] == "mock"
     assert result["cache_key"] == cache_key([SHA], PROMPT_VERSION, "mock")
     assert result["cache_key"] != cache_key([SHA], PROMPT_VERSION, MODELS.extract.model)
+
+
+def test_key_alone_cannot_enable_paid_calls() -> None:
+    with pytest.raises(PermanentError, match="Paid models disabled"):
+        client_for(SimpleNamespace(llm_mode="live", anthropic_api_key="test"), "extract")

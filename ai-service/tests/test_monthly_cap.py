@@ -84,7 +84,11 @@ async def test_no_call_is_made_once_the_worst_case_would_pass_the_cap() -> None:
 
 def test_live_clients_are_wrapped_and_mock_clients_are_not() -> None:
     cap = MonthlyCap(Core("0"), get_models(), Decimal("10"))
-    live = client_for(SimpleNamespace(llm_mode="live", anthropic_api_key="k"), "extract", cap)
+    live = client_for(
+        SimpleNamespace(llm_mode="live", anthropic_api_key="k", allow_paid_models=True),
+        "extract",
+        cap,
+    )
     assert isinstance(live, CappedClient)
     mock = client_for(SimpleNamespace(llm_mode="mock", anthropic_api_key="k"), "extract", cap)
     assert not isinstance(mock, CappedClient)

@@ -27,13 +27,17 @@ async function signInWith(page: Page, cards: string[]) {
   await page.goto("/ask");
 }
 
-test("the best card is the hero figure, others are ledger rows, and the proof opens", async ({ page }) => {
+test("the best card is brought into view on mobile, others are ledger rows, and the proof opens", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await signInWith(page, ["Demo Bank Gold", "Demo Cashback", "Demo Bank Classic"]);
   await page.getByLabel("Shop or website").fill("Starbucks");
   await page.getByLabel("Amount in rupees").fill("1500");
   await page.getByRole("button", { name: "Compare my cards" }).click();
 
-  await expect(page.getByRole("heading", { name: "Use Demo Bank Gold" })).toBeVisible();
+  const result = page.getByRole("region", { name: "Use Demo Bank Gold" });
+  await expect(result).toBeFocused();
+  await expect(result).toBeInViewport({ ratio: 0.9 });
   await expect(page.getByText("Demo Bank Gold earns ₹80.00 here, ₹65.00 more than your Demo Cashback.")).toBeVisible();
   await expect(page.getByText("₹65.00 less")).toBeVisible();
   await expect(page.getByText("Not verified", { exact: true })).toBeVisible();
@@ -59,7 +63,9 @@ test("an unknown shop asks for a category instead of guessing", async ({ page })
   await page.getByRole("button", { name: "Compare my cards" }).click();
   await expect(page.getByText("PointProof does not know this shop yet")).toBeVisible();
 
-  await page.getByLabel("Category (needed for this shop)").selectOption("dining");
+  const category = page.getByLabel("Category (needed for this shop)");
+  await expect(category).toBeFocused();
+  await category.selectOption("dining");
   await page.getByRole("button", { name: "Compare my cards" }).click();
   await expect(page.getByRole("heading", { name: "Use Demo Bank Gold" })).toBeVisible();
 });

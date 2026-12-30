@@ -103,3 +103,9 @@ The roadmap's own example (schema example with dining 5x: 200 points, ₹40.00) 
 - What happens for a shop you have never seen? (The user picks a category; an admin can fix it for everyone; a model step comes with the budget guard.)
 - Why is the default value the statement credit, not the best redemption? (D6: partner portals need a booking and cap how much they cover.)
 - Where could the number be wrong? (Statement day or anniversary not set, spends not recorded; every one of these is shown as an assumption next to the figure.)
+
+## Local revision
+
+The recommendation reads published rules in a single batch by distinct product ID. Spend replay, caps and evidence remain independent for each wallet entry.
+
+See the [decisions](../decisions/F3-local-quality.md) and [verification notes](../challenges/F3-local-quality.md).

@@ -38,11 +38,12 @@ export function SignInForm({ next, googleClientId, codeInLog = false }: Props) {
           if (!result.ok) setError(result.error);
         }),
     });
-    google.accounts.id.renderButton(googleButton.current, { theme: "outline", size: "large", text: "signin_with", width: 320 });
+    google.accounts.id.renderButton(googleButton.current, { theme: "outline", size: "large", text: "signin_with", width: Math.min(320, googleButton.current.clientWidth) });
   }, [googleReady, googleClientId, next]);
 
   function submitEmail(e: React.FormEvent) {
     e.preventDefault();
+    if (pending) return;
     setError(null);
     start(async () => {
       const result = await sendCode(email);
@@ -53,6 +54,7 @@ export function SignInForm({ next, googleClientId, codeInLog = false }: Props) {
 
   function submitCode(e: React.FormEvent) {
     e.preventDefault();
+    if (pending || code.length !== 6) return;
     setError(null);
     start(async () => {
       const result = await checkCode(email, code, next);
@@ -70,6 +72,7 @@ export function SignInForm({ next, googleClientId, codeInLog = false }: Props) {
           <input
             id="email"
             type="email"
+            readOnly={pending}
             autoComplete="email"
             required
             value={email}
@@ -82,9 +85,9 @@ export function SignInForm({ next, googleClientId, codeInLog = false }: Props) {
         </form>
       ) : (
         <form onSubmit={submitCode} className="space-y-3">
-          <p className="text-sm text-ink-2">
+          <p role="status" className="text-sm text-ink-2">
             {codeInLog ? "The code is ready for " : "We sent a code to "}
-            <span className="text-ink">{email}</span>. It works for 10 minutes.
+            <span className="wrap-anywhere text-ink">{email}</span>. Use the latest code within ten minutes.
           </p>
           <label htmlFor="code" className={label}>
             6-digit code
@@ -92,6 +95,19 @@ export function SignInForm({ next, googleClientId, codeInLog = false }: Props) {
           <input
             id="code"
             inputMode="numeric"
+            autoFocus
+            readOnly={pending}
+            onPaste={(event) => {
+              event.preventDefault();
+              if (pending) return;
+              const digits = event.clipboardData.getData("text").replace(/[\s-]/g, "");
+              if (/^[0-9]{6}$/.test(digits)) {
+                setError(null);
+                setCode(digits);
+              } else {
+                setError("Paste a 6-digit code.");
+              }
+            }}
             autoComplete="one-time-code"
             pattern="\d{6}"
             maxLength={6}
@@ -105,6 +121,7 @@ export function SignInForm({ next, googleClientId, codeInLog = false }: Props) {
           </button>
           <button
             type="button"
+            disabled={pending}
             onClick={() => {
               setStep("email");
               setCode("");
@@ -112,7 +129,7 @@ export function SignInForm({ next, googleClientId, codeInLog = false }: Props) {
             }}
             className={button.quiet}
           >
-            Use a different email
+            Request another code or change email
           </button>
         </form>
       )}

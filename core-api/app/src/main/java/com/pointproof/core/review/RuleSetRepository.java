@@ -48,6 +48,14 @@ public class RuleSetRepository {
                 .param("card", cardId).query(RuleSetRow.class).optional();
     }
 
+    public List<RuleSetRow> findPublishedForCards(List<Long> cardIds) {
+        if (cardIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("SELECT * FROM rule_set WHERE card_id IN (:cards) AND status = 'published'")
+                .param("cards", cardIds).query(RuleSetRow.class).list();
+    }
+
     public List<RuleSetRow> findByStatuses(List<String> statuses) {
         return jdbc.sql("SELECT * FROM rule_set WHERE status IN (:statuses) ORDER BY created_at DESC, id DESC")
                 .param("statuses", statuses).query(RuleSetRow.class).list();

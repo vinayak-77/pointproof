@@ -46,6 +46,35 @@ class AuthIT {
     }
 
     @Test
+    void concurrentRequestsLeaveOnePendingCode() throws Exception {
+        var gate = new java.util.concurrent.CyclicBarrier(2);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<Integer> request = () -> {
+                gate.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return accounts.start(EMAIL).statusCode();
+            };
+            var first = pool.submit(request);
+            var second = pool.submit(request);
+            assertThat(first.get()).isEqualTo(202);
+            assertThat(second.get()).isEqualTo(202);
+        }
+        assertThat(jdbc.sql("SELECT count(*) FROM email_code WHERE email = :email AND used_at IS NULL")
+                .param("email", EMAIL).query(Long.class).single()).isEqualTo(1L);
+    }
+
+    @Test
+    void usingTheReplacementCannotReviveAnEarlierCode() {
+        String address = "replace@example.org";
+        accounts.start(address);
+        String original = mail.lastCode(address);
+        accounts.start(address);
+        assertThat(jdbc.sql("SELECT count(*) FROM email_code WHERE email = :email AND used_at IS NULL")
+                .param("email", address).query(Long.class).single()).isEqualTo(1L);
+        assertThat(accounts.verify(address, mail.lastCode(address)).statusCode()).isEqualTo(200);
+        assertThat(accounts.verify(address, original).statusCode()).isEqualTo(400);
+    }
+
+    @Test
     void anEmailCodeSignsInAndTheSameEmailFindsTheSameAccount() {
         assertThat(accounts.start(" Asha@Example.com ").statusCode()).isEqualTo(202);
         String code = mail.lastCode(EMAIL);
@@ -103,6 +132,7 @@ class AuthIT {
             assertThat(accounts.start(EMAIL).statusCode()).isEqualTo(202);
         }
         assertThat(accounts.start(EMAIL).statusCode()).isEqualTo(429);
+        assertThat(accounts.verify(EMAIL, mail.lastCode(EMAIL)).statusCode()).isEqualTo(200);
         assertThat(accounts.start("not-an-email").statusCode()).isEqualTo(400);
     }
 
